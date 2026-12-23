@@ -1,0 +1,68 @@
+name: Deploy
+
+# Builds the site (compiiile + the Colour Wars browser game) and uploads it to the Cloudflare Pages
+# project "website" (Direct Upload, see infra/main.tf), then deploys the Colour Wars relay Worker.
+#
+# Repository secret needed: CLOUDFLARE_API_TOKEN with
+#   Account: Cloudflare Pages Edit, Workers Scripts Edit
+# The relay's hostname is a Workers custom domain managed by Terraform (infra/colour-wars.tf).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: 5f837bf254917f93e8e5a6d41b2ce32e
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build Colour Wars (pygbag)
+        run: |
+          pip install -r apps/colour-wars/requirements-web.txt
+          python apps/colour-wars/build_web.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build site (compiiile)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy .compiiile/dist --project-name=website --branch=main
+
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install relay dependencies
+        working-directory: apps/colour-wars/relay
+        run: npm ci
+      - name: Deploy relay Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/colour-wars/relay
+          command: deploy

@@ -1,0 +1,282 @@
+/**
+ * Colour Wars relay: a Worker that routes WebSockets to one Durable Object per room.
+ * The relay knows nothing about the game rules; it seats players and bots, starts games and forwards moves in order.
+ * Protocol: see ../game/colour_wars/net/protocol.py.
+ *
+ *   GET /rooms/new/ws?size=6&max=4   host: creates a room with a fresh code
+ *   GET /rooms/ABCD/ws               join an existing room
+ */
+import { DurableObject } from "cloudflare:workers";
+
+interface Env {
+  ROOMS: DurableObjectNamespace<Room>;
+}
+
+const MIN_SIZE = 4;
+const MAX_SIZE = 10;
+const MIN_PLAYERS = 2;
+const MAX_PLAYERS = 4;
+const CODE_LENGTH = 4;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const MAX_BOT_DEPTH = 10;
+const BOT_KEY_PATTERN = /^[a-z0-9_-]{1,24}$/;
+
+type Message = Record<string, unknown> & { type: string };
+
+interface Bot {
+  seat: number;
+  agent: string;
+  depth: number;
+}
+
+interface Meta {
+  code: string;
+  size: number;
+  maxPlayers: number;
+  hostSeat: number | null;
+  started: boolean;
+  bots: Bot[]; // seats the host filled with bots, each with its own agent and depth
+}
+
+function newCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
+  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const match = url.pathname.match(/^\/rooms\/([A-Za-z]+)\/ws\/?$/);
+    if (!match) {
+      return new Response("Colour Wars relay. Connect a WebSocket to /rooms/new/ws or /rooms/<CODE>/ws.", {
+        status: url.pathname === "/" ? 200 : 404,
+      });
+    }
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return new Response("Expected a WebSocket upgrade", { status: 426 });
+    }
+    const creating = match[1].toLowerCase() === "new";
+    const code = creating ? newCode() : match[1].toUpperCase();
+    const target = new URL(request.url);
+    target.searchParams.set("code", code);
+    target.searchParams.set("create", creating ? "1" : "0");
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+    return stub.fetch(new Request(target.toString(), request));
+  },
+};
+
+export class Room extends DurableObject<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server);
+    const respond = () => new Response(null, { status: 101, webSocket: client });
+    const reject = (message: string) => {
+      server.send(JSON.stringify({ type: "error", message }));
+      server.close(1000, "rejected");
+      return respond();
+    };
+
+    let meta = await this.ctx.storage.get<Meta>("meta");
+    if (url.searchParams.get("create") === "1") {
+      if (meta) return reject("Room code clash, please try again.");
+      const size = Number(url.searchParams.get("size"));
+      const maxPlayers = Number(url.searchParams.get("max"));
+      if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) {
+        return reject(`Grid size must be between ${MIN_SIZE} and ${MAX_SIZE}.`);
+      }
+      if (!Number.isInteger(maxPlayers) || maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) {
+        return reject(`Players must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`);
+      }
+      meta = { code: url.searchParams.get("code") ?? "", size, maxPlayers, hostSeat: null, started: false, bots: [] };
+    } else if (!meta) {
+      return reject("No room with that code.");
+    }
+
+    const members = this.members(server);
+    if (meta.started) return reject("That game has already started.");
+    const free = this.freeSeats(meta, members);
+    if (free.length === 0) return reject("That room is full.");
+
+    const seat = free[0];
+    server.serializeAttachment({ seat });
+    members.set(seat, server);
+    if (meta.hostSeat === null) meta.hostSeat = seat;
+    await this.ctx.storage.put("meta", meta);
+
+    this.send(server, { type: "welcome", code: meta.code, seat, host_seat: meta.hostSeat });
+    this.broadcast(members, this.lobby(meta, members));
+    return respond();
+  }
+
+  async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    const seat = this.seatOf(ws);
+    const meta = await this.ctx.storage.get<Meta>("meta");
+    if (seat === null || !meta) return;
+    let message: Message;
+    try {
+      message = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
+    } catch {
+      return;
+    }
+    const members = this.members();
+
+    if (message.type === "start") {
+      if (seat !== meta.hostSeat) {
+        this.send(ws, { type: "error", message: "Only the host can start the game." });
+      } else if (members.size + meta.bots.length < MIN_PLAYERS) {
+        this.send(ws, { type: "error", message: `Need at least ${MIN_PLAYERS} players.` });
+      } else {
+        meta.started = true;
+        await this.ctx.storage.put("meta", meta);
+        const seats = [...members.keys(), ...meta.bots.map((b) => b.seat)].sort();
+        this.broadcast(members, { type: "start", size: meta.size, seats, bots: this.botList(meta) });
+      }
+    } else if (message.type === "add_bot" || message.type === "remove_bot" || message.type === "kick") {
+      await this.hostSeatChange(meta, members, seat, message);
+    } else if (message.type === "move" && meta.started) {
+      const [turn, row, col] = [message.turn, message.row, message.col].map(Number);
+      if (![turn, row, col].every(Number.isInteger)) {
+        this.send(ws, { type: "error", message: "Malformed move." });
+        return;
+      }
+      let mover = seat;
+      if (message.seat !== undefined && message.seat !== seat) {
+        if (seat !== meta.hostSeat || !meta.bots.some((b) => b.seat === message.seat)) {
+          this.send(ws, { type: "error", message: "You can only move for yourself." });
+          return;
+        }
+        mover = message.seat as number;
+      }
+      this.broadcast(members, { type: "move", seat: mover, turn, row, col });
+    }
+  }
+
+  /** Lobby edits by the host: add_bot / remove_bot on a seat, or kick a player. Invalid requests are ignored. */
+  private async hostSeatChange(
+    meta: Meta,
+    members: Map<number, WebSocket>,
+    seat: number,
+    message: Message,
+  ): Promise<void> {
+    const kind = message.type;
+    const target = message.seat;
+    if (seat !== meta.hostSeat || meta.started || typeof target !== "number") return;
+    if (kind === "add_bot" && this.freeSeats(meta, members).includes(target)) {
+      const agent = message.agent;
+      const depth = Number.isInteger(message.depth) ? (message.depth as number) : 1;
+      if (typeof agent !== "string" || !BOT_KEY_PATTERN.test(agent) || depth < 1 || depth > MAX_BOT_DEPTH) return;
+      meta.bots.push({ seat: target, agent, depth });
+    } else if (kind === "remove_bot" && meta.bots.some((b) => b.seat === target)) {
+      meta.bots = meta.bots.filter((b) => b.seat !== target);
+    } else if (kind === "kick" && members.has(target) && target !== seat) {
+      const removed = members.get(target)!;
+      members.delete(target);
+      this.send(removed, { type: "closed", reason: "The host removed you from the room." });
+      removed.serializeAttachment(null);
+      try {
+        removed.close(1000, "removed");
+      } catch {
+        // already closed
+      }
+    } else {
+      return;
+    }
+    await this.ctx.storage.put("meta", meta);
+    this.broadcast(members, this.lobby(meta, members));
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.leave(ws);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.leave(ws);
+  }
+
+  private async leave(ws: WebSocket): Promise<void> {
+    const seat = this.seatOf(ws);
+    ws.serializeAttachment(null);
+    try {
+      ws.close(1000, "bye");
+    } catch {
+      // already closed
+    }
+    const meta = await this.ctx.storage.get<Meta>("meta");
+    if (seat === null || !meta) return;
+    const members = this.members(ws);
+
+    if (members.size === 0) {
+      await this.ctx.storage.deleteAll(); // room is gone; its code can be reused
+      return;
+    }
+    if (!meta.started && seat === meta.hostSeat) {
+      this.broadcast(members, { type: "closed", reason: "The host left." });
+      for (const other of members.values()) {
+        other.serializeAttachment(null);
+        other.close(1000, "room closed");
+      }
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    if (seat === meta.hostSeat) meta.hostSeat = Math.min(...members.keys());
+    await this.ctx.storage.put("meta", meta);
+    if (meta.started) {
+      this.broadcast(members, { type: "left", seat, host_seat: meta.hostSeat });
+    } else {
+      this.broadcast(members, this.lobby(meta, members));
+    }
+  }
+
+  /** Seated sockets by seat number, optionally leaving one out (the socket that is closing). */
+  private members(exclude?: WebSocket): Map<number, WebSocket> {
+    const seats = new Map<number, WebSocket>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const seat = ws === exclude ? null : this.seatOf(ws);
+      if (seat !== null) seats.set(seat, ws);
+    }
+    return seats;
+  }
+
+  private freeSeats(meta: Meta, members: Map<number, WebSocket>): number[] {
+    const free: number[] = [];
+    for (let s = 1; s <= meta.maxPlayers; s++) {
+      if (!members.has(s) && !meta.bots.some((b) => b.seat === s)) free.push(s);
+    }
+    return free;
+  }
+
+  private seatOf(ws: WebSocket): number | null {
+    const attachment = ws.deserializeAttachment() as { seat?: number } | null;
+    return attachment?.seat ?? null;
+  }
+
+  private lobby(meta: Meta, members: Map<number, WebSocket>): Message {
+    return {
+      type: "lobby",
+      code: meta.code,
+      size: meta.size,
+      max_players: meta.maxPlayers,
+      host_seat: meta.hostSeat,
+      seats: [...members.keys()].sort(),
+      bots: this.botList(meta),
+    };
+  }
+
+  private botList(meta: Meta): Bot[] {
+    return [...meta.bots].sort((a, b) => a.seat - b.seat);
+  }
+
+  private send(ws: WebSocket, message: Message): void {
+    try {
+      ws.send(JSON.stringify(message));
+    } catch {
+      // socket already gone; its close handler will clean up
+    }
+  }
+
+  private broadcast(members: Map<number, WebSocket>, message: Message): void {
+    for (const ws of members.values()) this.send(ws, message);
+  }
+}

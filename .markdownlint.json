@@ -2,6 +2,11 @@
   "MD013": false,
   "MD025": false,
   "MD033": {
-    "allowed_elements": ["img", "div", "p"]
+    "allowed_elements": [
+      "img",
+      "div",
+      "p",
+      "iframe"
+    ]
   }
 }

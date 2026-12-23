@@ -79,6 +79,10 @@ My talk slides are available [here](https://maxcraig.me/c/blog/whats-new-in-go-1
 
 # Projects
 
+## [Colour Wars](/c/colour-wars/)
+
+A Python engine and minimax bots for the game Colour Wars, playable [in the browser](/c/colour-wars/) against bots or online with friends.
+
 ## [Burrow](https://github.com/maxcraig112/burrow)
 
 An encrypted, self-hosted peer-to-peer file transfer tool inspired by [magic-wormhole](https://github.com/magic-wormhole/magic-wormhole).

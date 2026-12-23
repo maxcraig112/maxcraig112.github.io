@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "compiiile-pro dev",
     "build": "compiiile-pro build",
-    "preview": "compiiile-pro preview"
+    "preview": "compiiile-pro preview",
+    "build:game": "python apps/colour-wars/build_web.py"
   },
   "devDependencies": {
     "@compiiile/compiiile-pro": "latest"
