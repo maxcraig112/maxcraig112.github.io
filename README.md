@@ -79,9 +79,9 @@ My talk slides are available [here](https://maxcraig.me/c/blog/whats-new-in-go-1
 
 # Projects
 
-## [Colour Wars](/c/colour-wars/)
+## [Colour Wars](/c/colour-wars/readme/)
 
-A Python engine and minimax bots for the game Colour Wars, playable [in the browser](/c/colour-wars/) against bots or online with friends.
+A Python engine and minimax bots for the game Colour Wars, playable [in the browser](/c/colour-wars/readme/) against bots or online with friends.
 
 ## [Burrow](https://github.com/maxcraig112/burrow)
 

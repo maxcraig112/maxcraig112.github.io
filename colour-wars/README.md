@@ -4,11 +4,9 @@ description: Play Colour Wars in the browser, against minimax bots or online wit
 ---
 # Colour Wars
 
-A browser version of my [Colour Wars](https://github.com/maxcraig112/solving-colour-wars) engine, written in Python and running entirely in your browser through WebAssembly ([pygbag](https://github.com/pygame-web/pygbag)). It takes a few seconds to load the first time.
+A browser version of Colour Wars, written in Python and running entirely in your browser through WebAssembly ([pygbag](https://github.com/pygame-web/pygbag)). It takes a few seconds to load the first time.
 
-<iframe src="/games/colour-wars/index.html" title="Colour Wars" width="680" height="640" style="border: 0; max-width: 100%;" allow="autoplay"></iframe>
-
-[Open the game in its own tab](/games/colour-wars/index.html)
+<a href="/games/colour-wars/" target="_blank" rel="noopener"><strong>Play Colour Wars ↗</strong></a>
 
 ## How to play
 

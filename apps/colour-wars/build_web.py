@@ -1,6 +1,6 @@
 """
 Builds the Colour Wars browser version with pygbag into public/games/colour-wars/, where compiiile serves it
-at /games/colour-wars/ (embedded on the Colour Wars page).
+at /games/colour-wars/ (linked from colour-wars/README.md).
 
     pip install -r apps/colour-wars/requirements-web.txt
     python apps/colour-wars/build_web.py           # build only (the deploy workflow runs this)
