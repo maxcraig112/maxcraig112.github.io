@@ -1,3 +1,14 @@
 node_modules/
 .compiiile/
 .claude/
+
+# Terraform
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# Secrets
+.env
+.env.*
