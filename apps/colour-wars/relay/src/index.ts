@@ -1,7 +1,7 @@
 /**
  * Colour Wars relay: a Worker that routes WebSockets to one Durable Object per room.
  * The relay knows nothing about the game rules; it seats players and bots, starts games and forwards moves in order.
- * Protocol: see ../game/colour_wars/net/protocol.py.
+ * Protocol: see ../web/js/protocol.js.
  *
  *   GET /rooms/new/ws?size=6&max=4   host: creates a room with a fresh code
  *   GET /rooms/ABCD/ws               join an existing room

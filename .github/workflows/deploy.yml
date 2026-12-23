@@ -1,7 +1,8 @@
 name: Deploy
 
-# Builds the site (compiiile + the Colour Wars browser game) and uploads it to the Cloudflare Pages
-# project "website" (Direct Upload, see infra/main.tf), then deploys the Colour Wars relay Worker.
+# Builds the site with compiiile (`npm run build` first copies the Colour Wars browser game into public/) and
+# uploads it to the Cloudflare Pages project "website" (Direct Upload, see infra/main.tf), then deploys the
+# Colour Wars relay Worker.
 #
 # Repository secrets needed:
 #   CLOUDFLARE_API_TOKEN   Account: Cloudflare Pages Edit, Workers Scripts Edit
@@ -26,14 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build Colour Wars (pygbag)
-        run: |
-          pip install -r apps/colour-wars/requirements-web.txt
-          python apps/colour-wars/build_web.py
 
       - uses: actions/setup-node@v4
         with:

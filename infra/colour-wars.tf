@@ -9,7 +9,7 @@ variable "colour_wars_relay_worker" {
 }
 
 variable "colour_wars_relay_hostname" {
-  description = "Hostname the game connects to (DEFAULT_RELAY_URL in apps/colour-wars/game/colour_wars/net/connection.py)."
+  description = "Hostname the game connects to (DEFAULT_RELAY_URL in apps/colour-wars/web/js/connection.js)."
   type        = string
   default     = "colour-wars-relay.maxcraig.me"
 }

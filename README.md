@@ -81,7 +81,13 @@ My talk slides are available [here](https://maxcraig.me/c/blog/whats-new-in-go-1
 
 ## [Colour Wars](/c/colour-wars/readme/)
 
-A Python engine and minimax bots for the game Colour Wars, playable [in the browser](/c/colour-wars/readme/) against bots or online with friends.
+The game Colour Wars with minimax bots, written in JavaScript and playable [in the browser](/c/colour-wars/readme/) against bots or online with friends.
+
+<p>
+  <img src="/image/README/colour-wars-game.png" alt="A four-player Colour Wars game in progress" width="32%">
+  <img src="/image/README/colour-wars-lobby.png" alt="An online lobby with a room code, two players and a bot" width="32%">
+  <img src="/image/README/colour-wars-winner.png" alt="The end of a game with the Red Wins banner" width="32%">
+</p>
 
 ## [Burrow](https://github.com/maxcraig112/burrow)
 

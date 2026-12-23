@@ -1,0 +1,89 @@
+/**
+ * JSON messages exchanged with the relay. ../../relay/src/index.ts implements the same protocol.
+ *
+ * Connect:  <relay>/rooms/new/ws?size=6&max=4   (host: creates a room)
+ *           <relay>/rooms/ABCD/ws               (join)
+ *
+ * Client -> relay
+ *   {"type": "start"}                                host only; starts (or restarts) with everyone connected
+ *   {"type": "move", "turn": 7, "row": 2, "col": 3}
+ *   {"type": "move", "turn": 8, "row": 0, "col": 1, "seat": 3}    host only: a move for a bot seat
+ *   {"type": "add_bot", "seat": 3, "agent": "cell", "depth": 3}   host, lobby only
+ *   {"type": "remove_bot", "seat": 3} / {"type": "kick", "seat": 2}  host, lobby only
+ *
+ * Relay -> client
+ *   {"type": "welcome", "code": "ABCD", "seat": 2, "host_seat": 1}
+ *   {"type": "lobby", "code", "size", "max_players", "host_seat", "seats": [1, 2],
+ *    "bots": [{"seat": 3, "agent": "cell", "depth": 3}]}
+ *   {"type": "start", "size": 6, "seats": [1, 2, 3], "bots": [{"seat": 3, "agent": "cell", "depth": 3}]}
+ *   {"type": "move", "seat": 2, "turn": 7, "row": 2, "col": 3}    echoed to everyone, sender included
+ *   {"type": "left", "seat": 3, "host_seat": 1}                     a player dropped out of a running game
+ *   {"type": "closed", "reason": "..."}                             the room is gone, or you were removed
+ *   {"type": "error", "message": "..."}
+ *
+ * Every client runs the same deterministic Game and applies moves in the order the relay sends them, so all boards
+ * stay identical. A move whose seat or turn does not match the local game is ignored by everyone.
+ * In the lobby the host can put bots in empty seats and remove players. The host's client computes the bots' moves.
+ */
+import { MAX_SIZE, MIN_SIZE } from "./constants.js";
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+export const CODE_LENGTH = 4;
+export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const MAX_BOT_DEPTH = 10;
+const BOT_KEY_PATTERN = /^[a-z0-9_-]{1,24}$/;
+
+export function encode(message) {
+  return JSON.stringify(message);
+}
+
+export function decode(text) {
+  const message = JSON.parse(text);
+  if (message === null || typeof message !== "object" || Array.isArray(message) || typeof message.type !== "string") {
+    throw new TypeError(`not a protocol message: ${text}`);
+  }
+  return message;
+}
+
+export function normaliseCode(text) {
+  return [...String(text).toUpperCase()].filter((ch) => CODE_ALPHABET.includes(ch)).join("").slice(0, CODE_LENGTH);
+}
+
+export function isValidCode(code) {
+  return typeof code === "string" && code.length === CODE_LENGTH && [...code].every((ch) => CODE_ALPHABET.includes(ch));
+}
+
+/** Validates the bot settings in an add_bot message. Throws if they are malformed. */
+export function parseBot(agent, depth) {
+  if (typeof agent !== "string" || !BOT_KEY_PATTERN.test(agent)) throw new RangeError(`'${agent}' is not a bot name`);
+  const d = Number.isInteger(depth) ? depth : 1;
+  if (d < 1 || d > MAX_BOT_DEPTH) throw new RangeError(`bot depth must be between 1 and ${MAX_BOT_DEPTH}`);
+  return { agent, depth: d };
+}
+
+export function hostPath(size, maxPlayers) {
+  if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) {
+    throw new RangeError(`size must be between ${MIN_SIZE} and ${MAX_SIZE}`);
+  }
+  if (!Number.isInteger(maxPlayers) || maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) {
+    throw new RangeError(`max players must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}`);
+  }
+  return `/rooms/new/ws?size=${size}&max=${maxPlayers}`;
+}
+
+export function joinPath(code) {
+  if (!isValidCode(code)) throw new RangeError(`'${code}' is not a room code`);
+  return `/rooms/${code}/ws`;
+}
+
+export const start = () => ({ type: "start" });
+export const addBot = (seat, agent, depth) => ({ type: "add_bot", seat, agent, depth });
+export const removeBot = (seat) => ({ type: "remove_bot", seat });
+export const kick = (seat) => ({ type: "kick", seat });
+
+export function move(turn, row, col, seat = null) {
+  const message = { type: "move", turn, row, col };
+  if (seat !== null && seat !== undefined) message.seat = seat;
+  return message;
+}

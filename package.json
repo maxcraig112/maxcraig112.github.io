@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node apps/colour-wars/build_web.mjs",
     "dev": "compiiile-pro dev",
+    "prebuild": "node apps/colour-wars/build_web.mjs",
     "build": "compiiile-pro build",
-    "preview": "compiiile-pro preview",
-    "build:game": "python apps/colour-wars/build_web.py"
+    "preview": "compiiile-pro preview"
   },
   "devDependencies": {
     "@compiiile/compiiile-pro": "latest"

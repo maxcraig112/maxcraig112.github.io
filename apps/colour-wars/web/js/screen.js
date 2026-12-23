@@ -1,0 +1,185 @@
+/**
+ * The fixed-size game window (664 x 616 logical pixels) drawn on a canvas that scales to fit the page,
+ * plus the input queue the screens read each frame and the frame clock.
+ *
+ * Events: { type: "click", x, y } in logical pixels, or { type: "key", key, char } (char is a typed character or "").
+ */
+import * as theme from "./theme.js";
+
+/** The user left the current game or menu (Exit / Back / Esc). Menus catch it and return to the previous screen. */
+export class LeaveGame extends Error {}
+
+export class Screen {
+  constructor(canvas, keyboardInput) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.input = keyboardInput;
+    this.events = [];
+    this.mouse = { x: -1, y: -1 };
+    this.wantKeyboard = false;
+    this.cursor = "";
+    this.scale = 1;
+    this.lastTime = null;
+
+    const toLogical = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * theme.WIDTH,
+        y: ((event.clientY - rect.top) / rect.height) * theme.HEIGHT,
+      };
+    };
+    canvas.addEventListener("pointermove", (event) => {
+      this.mouse = toLogical(event);
+    });
+    canvas.addEventListener("pointerleave", (event) => {
+      if (event.pointerType === "mouse") this.mouse = { x: -1, y: -1 };
+    });
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const point = toLogical(event);
+      this.mouse = point;
+      this.events.push({ type: "click", ...point });
+      if (this.wantKeyboard) this.input.focus({ preventScroll: true }); // brings up the on-screen keyboard
+      else event.preventDefault();
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Escape" || event.key === "Backspace" || event.key === "Enter") {
+        this.events.push({ type: "key", key: event.key, char: "" });
+        event.preventDefault();
+      } else if (event.key.length === 1) {
+        this.events.push({ type: "key", key: event.key, char: event.key });
+        event.preventDefault();
+      }
+    });
+    // On-screen keyboards often report keydown as "Unidentified": take their text from the hidden input instead.
+    // It always holds one placeholder space, so deleting that space is how Backspace shows up.
+    const resetInput = () => {
+      this.input.value = " ";
+    };
+    resetInput();
+    this.input.addEventListener("input", () => {
+      const value = this.input.value;
+      if (value.length === 0) this.events.push({ type: "key", key: "Backspace", char: "" });
+      for (const char of value) if (char !== " ") this.events.push({ type: "key", key: char, char });
+      resetInput();
+    });
+
+    this.resize();
+    window.addEventListener("resize", () => this.resize());
+  }
+
+  resize() {
+    const scale = Math.min(window.innerWidth / theme.WIDTH, window.innerHeight / theme.HEIGHT);
+    const dpr = window.devicePixelRatio || 1;
+    this.scale = scale;
+    this.canvas.style.width = `${theme.WIDTH * scale}px`;
+    this.canvas.style.height = `${theme.HEIGHT * scale}px`;
+    this.canvas.width = Math.round(theme.WIDTH * scale * dpr);
+    this.canvas.height = Math.round(theme.HEIGHT * scale * dpr);
+    this.ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  }
+
+  takeEvents() {
+    const events = this.events;
+    this.events = [];
+    return events;
+  }
+
+  setKeyboard(wanted) {
+    if (wanted === this.wantKeyboard) return;
+    this.wantKeyboard = wanted;
+    if (wanted) this.input.focus({ preventScroll: true });
+    else this.input.blur();
+  }
+
+  setCursor(hand) {
+    const cursor = hand ? "pointer" : "";
+    if (cursor !== this.cursor) {
+      this.cursor = cursor;
+      this.canvas.style.cursor = cursor;
+    }
+  }
+
+  /**
+   * Waits for the next frame and returns the seconds since the previous one. Falls back to a timer when the browser
+   * stops sending animation frames (hidden or covered windows), so online games keep processing moves.
+   */
+  nextFrame() {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        const now = performance.now();
+        const dt = this.lastTime === null ? 1 / 60 : (now - this.lastTime) / 1000;
+        this.lastTime = now;
+        resolve(Math.min(dt, 0.25));
+      };
+      if (!document.hidden) requestAnimationFrame(done);
+      setTimeout(done, document.hidden ? 50 : 100);
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Drawing helpers (logical pixels)
+
+export function roundRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+export function fillRoundRect(ctx, rect, radius, colour) {
+  roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, radius);
+  ctx.fillStyle = colour;
+  ctx.fill();
+}
+
+/** Outline drawn inside the rect, like a bordered box. */
+export function strokeRoundRect(ctx, rect, radius, colour, width = 2) {
+  const half = width / 2;
+  roundRectPath(ctx, rect.x + half, rect.y + half, rect.w - width, rect.h - width, Math.max(0, radius - half));
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+export function fillCircle(ctx, x, y, radius, colour) {
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0, radius), 0, Math.PI * 2);
+  ctx.fillStyle = colour;
+  ctx.fill();
+}
+
+export function textWidth(ctx, text, f) {
+  ctx.font = f.css;
+  return ctx.measureText(text).width;
+}
+
+/** Draws text centred on (x, y) and returns its rect. */
+export function drawText(ctx, text, f, colour, x, y) {
+  ctx.font = f.css;
+  ctx.fillStyle = colour;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y);
+  const w = ctx.measureText(text).width;
+  const h = theme.lineSize(f);
+  return { x: x - w / 2, y: y - h / 2, w, h };
+}
+
+export function centredRect(cx, cy, w, h) {
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+export function contains(rect, x, y) {
+  return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+}
