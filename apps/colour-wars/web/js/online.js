@@ -28,14 +28,17 @@ function drain(connection, session) {
   return events;
 }
 
-/** Connect -> lobby -> games, until the player leaves or the room closes. */
+const RESULT_PAUSE = 4; // seconds the winner shows before the host's client takes everyone back to the lobby
+
+/** Connect -> lobby -> game -> result -> lobby ..., until the player leaves or the room closes. */
 export async function runRoom(ui, connection, botChoice = null) {
   const session = new OnlineSession();
+  const bots = botChoice ?? defaultBotChoice();
+  const view = new GameView(ui.screen);
   try {
     try {
-      await lobby(ui, connection, session, botChoice ?? defaultBotChoice());
-      const view = new GameView(ui.screen);
       for (;;) {
+        await lobby(ui, connection, session, bots);
         await play(connection, session, view);
         if (!(await result(connection, session, view))) return;
       }
@@ -235,28 +238,31 @@ async function play(connection, session, view) {
   view.status = null;
 }
 
-/** Shows the winner. The host clicks to start a rematch; everyone else waits. False if the player leaves. */
+/**
+ * Shows the winner, then everyone goes back to the lobby: the host's client asks the relay after a few seconds (or
+ * when the host clicks). True when the lobby is back, false if the player leaves.
+ */
 async function result(connection, session, view) {
   const game = session.game;
   const winner = game.winner;
   view.winnerBanner = winner ? [winner.id, winner.name] : null;
   view.highlightId = null;
+  const shownAt = performance.now();
+  let sent = false;
   try {
     for (;;) {
       for (const event of drain(connection, session)) {
-        if (event.kind === "start") {
+        if (event.kind === "lobby") {
           view.winnerBanner = null;
           return true;
         }
       }
-      const enough = session.lobbySeats.length + session.botSeats.size >= protocol.MIN_PLAYERS;
-      if (session.isHost) {
-        view.resultHint = enough ? "click for a rematch" : "everyone else left - Esc to leave";
-      } else {
-        view.resultHint = "waiting for the host... (Esc to leave)";
-      }
-      for (const event of await view.tick(game)) {
-        if (session.isHost && enough && event.type === "click") connection.send(protocol.start());
+      view.resultHint = session.isHost ? "click to go back to the lobby" : "back to the lobby soon... (Esc to leave)";
+      const clicked = (await view.tick(game)).some((event) => event.type === "click");
+      const waited = (performance.now() - shownAt) / 1000;
+      if (session.isHost && !sent && (waited >= RESULT_PAUSE || clicked)) {
+        connection.send(protocol.toLobby());
+        sent = true;
       }
     }
   } catch (error) {

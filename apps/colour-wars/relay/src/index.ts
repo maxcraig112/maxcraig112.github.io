@@ -215,6 +215,17 @@ export class Room extends DurableObject<Env> {
           names: this.names(meta, [...members.keys()]),
         });
       }
+    } else if (message.type === "to_lobby") {
+      // host, after a game: reopen the room. Players who left are dropped; bots keep their seats.
+      if (seat !== meta.hostSeat || !meta.started) return;
+      meta.started = false;
+      meta.order = [];
+      meta.away = [];
+      for (const key of Object.keys(meta.names ?? {})) if (!members.has(Number(key))) delete meta.names![key];
+      for (const key of Object.keys(meta.tokens ?? {})) if (!members.has(Number(key))) delete meta.tokens![key];
+      await this.ctx.storage.put("meta", meta);
+      await this.ctx.storage.put("log", []);
+      this.broadcast(members, this.lobby(meta, members));
     } else if (message.type === "set_name") {
       if (meta.started) return;
       const name = cleanName(message.name);

@@ -32,7 +32,7 @@ export function botChoice() {
 export async function mainMenu(ui, attract = null) {
   for (;;) {
     ui.begin({ backOnEscape: false });
-    attract?.draw(ui.ctx);
+    attract?.draw(ui.ctx, ui.screen.view);
     ui.text("Colour Wars", ui.titleFont, theme.TEXT, [CENTRE_X, 190]);
     if (ui.button("Singleplayer", [CENTRE_X, 300], 260, 48, true, true)) return "single";
     if (ui.button("Multiplayer", [CENTRE_X, 364], 260, 48, true, true)) return "multi";

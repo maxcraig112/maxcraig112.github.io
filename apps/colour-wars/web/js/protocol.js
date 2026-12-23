@@ -11,11 +11,13 @@
  *   {"type": "add_bot", "seat": 3, "agent": "cell", "depth": 3}   host, lobby only
  *   {"type": "remove_bot", "seat": 3} / {"type": "kick", "seat": 2}  host, lobby only
  *   {"type": "set_name", "name": "Max"}              lobby only; "" goes back to the seat's colour name
+ *   {"type": "to_lobby"}                             host only, after a game: everyone goes back to the lobby
  *
  * Relay -> client
  *   {"type": "welcome", "code": "ABCD", "seat": 2, "host_seat": 1}
  *   {"type": "lobby", "code", "size", "max_players", "host_seat", "seats": [1, 2],
  *    "bots": [{"seat": 3, "agent": "cell", "depth": 3}], "names": {"1": "Max"}}
+ *        (also sent when the host takes everyone back to the lobby after a game)
  *   {"type": "start", "size": 6, "seats": [2, 3, 1], "bots": [...], "names": {...}}
  *        seats are in turn order, shuffled by the relay so a random player goes first
  *   {"type": "move", "seat": 2, "turn": 7, "row": 2, "col": 3}    echoed to everyone, sender included
@@ -95,6 +97,7 @@ export function cleanName(value) {
 }
 
 export const start = () => ({ type: "start" });
+export const toLobby = () => ({ type: "to_lobby" });
 export const setName = (name) => ({ type: "set_name", name: cleanName(name) });
 export const addBot = (seat, agent, depth) => ({ type: "add_bot", seat, agent, depth });
 export const removeBot = (seat) => ({ type: "remove_bot", seat });

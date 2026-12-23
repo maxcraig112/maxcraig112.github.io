@@ -93,7 +93,7 @@ export function spacedFromTiles(game, cells, gap = MIN_GAP) {
   const board = game.board;
   const tiles = [];
   for (let i = 0; i < board.owners.length; i++) {
-    if (board.owners[i] !== EMPTY) tiles.push([Math.floor(i / board.size), i % board.size]);
+    if (board.owners[i] !== EMPTY) tiles.push([Math.floor(i / board.cols), i % board.cols]);
   }
   const spaced = cells.filter(([r, c]) => tiles.every(([tr, tc]) => Math.max(Math.abs(r - tr), Math.abs(c - tc)) >= gap));
   return spaced.length ? spaced : cells;

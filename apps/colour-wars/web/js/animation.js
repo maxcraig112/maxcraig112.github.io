@@ -49,18 +49,20 @@ export function scaleAt(scales, row, col) {
   return scales.get(key(row, col)) ?? 1;
 }
 
-function neighbours([r, c], size) {
+function neighbours([r, c], rows, cols) {
   return [
     [r - 1, c],
     [r + 1, c],
     [r, c - 1],
     [r, c + 1],
-  ].filter(([nr, nc]) => nr >= 0 && nr < size && nc >= 0 && nc < size);
+  ].filter(([nr, nc]) => nr >= 0 && nr < rows && nc >= 0 && nc < cols);
 }
 
-export function buildMovePhases(frames, move, playerId, placed) {
+/** Animation phases for one move. cols: the board's width, only needed for a non-square board. */
+export function buildMovePhases(frames, move, playerId, placed, cols = null) {
   const first = frames[0];
-  const size = Math.round(Math.sqrt(first.owners.length));
+  const size = cols ?? Math.round(Math.sqrt(first.owners.length));
+  const rows = first.owners.length / size;
   const tapped = [move];
   const phases = [
     new Phase(theme.POP_DURATION, first.owners, first.dots, placed ? { growing: tapped } : { popping: tapped }),
@@ -80,7 +82,7 @@ export function buildMovePhases(frames, move, playerId, placed) {
     const projectiles = [];
     for (const b of bursts) {
       const spread = previous.dots[b[0] * size + b[1]] - (CRITICAL_MASS - 1);
-      for (const n of neighbours(b, size)) projectiles.push({ start: b, end: n, owner: playerId, dots: spread });
+      for (const n of neighbours(b, rows, size)) projectiles.push({ start: b, end: n, owner: playerId, dots: spread });
     }
     phases.push(new Phase(theme.FLY_DURATION, midOwners, midDots, { projectiles }));
 

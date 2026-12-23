@@ -1,6 +1,7 @@
 /**
- * The fixed-size game window (664 x 616 logical pixels) drawn on a canvas that scales to fit the page,
- * plus the input queue the screens read each frame and the frame clock.
+ * The fixed-size game window (664 x 616 logical pixels), scaled to fit and centred on a canvas that fills the page,
+ * plus the input queue the screens read each frame and the frame clock. Drawing outside 0..WIDTH / 0..HEIGHT lands
+ * in the margins; screen.view is the whole visible area in logical pixels (for full-window backgrounds).
  *
  * Events: { type: "click", x, y } in logical pixels, or { type: "key", key, char } (char is a typed character or "").
  */
@@ -19,6 +20,8 @@ export class Screen {
     this.wantKeyboard = false;
     this.cursor = "";
     this.scale = 1;
+    this.offset = { x: 0, y: 0 }; // CSS pixels from the canvas corner to the game area
+    this.view = { x: 0, y: 0, w: theme.WIDTH, h: theme.HEIGHT };
     this.lastTime = null;
     // Copy buttons drawn in the last frame: [{ rect, text, onCopy }]. Browsers only allow clipboard writes inside
     // the click handler itself, so the copy happens in pointerdown rather than when the frame reads the click.
@@ -27,8 +30,8 @@ export class Screen {
     const toLogical = (event) => {
       const rect = canvas.getBoundingClientRect();
       return {
-        x: ((event.clientX - rect.left) / rect.width) * theme.WIDTH,
-        y: ((event.clientY - rect.top) / rect.height) * theme.HEIGHT,
+        x: (event.clientX - rect.left - this.offset.x) / this.scale,
+        y: (event.clientY - rect.top - this.offset.y) / this.scale,
       };
     };
     canvas.addEventListener("pointermove", (event) => {
@@ -77,14 +80,18 @@ export class Screen {
   }
 
   resize() {
-    const scale = Math.min(window.innerWidth / theme.WIDTH, window.innerHeight / theme.HEIGHT);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const scale = Math.min(width / theme.WIDTH, height / theme.HEIGHT);
     const dpr = window.devicePixelRatio || 1;
     this.scale = scale;
-    this.canvas.style.width = `${theme.WIDTH * scale}px`;
-    this.canvas.style.height = `${theme.HEIGHT * scale}px`;
-    this.canvas.width = Math.round(theme.WIDTH * scale * dpr);
-    this.canvas.height = Math.round(theme.HEIGHT * scale * dpr);
-    this.ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    this.offset = { x: (width - theme.WIDTH * scale) / 2, y: (height - theme.HEIGHT * scale) / 2 };
+    this.view = { x: -this.offset.x / scale, y: -this.offset.y / scale, w: width / scale, h: height / scale };
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
+    this.canvas.width = Math.round(width * dpr);
+    this.canvas.height = Math.round(height * dpr);
+    this.ctx.setTransform(scale * dpr, 0, 0, scale * dpr, this.offset.x * dpr, this.offset.y * dpr);
   }
 
   takeEvents() {
@@ -128,6 +135,15 @@ export class Screen {
       setTimeout(done, document.hidden ? 50 : 100);
     });
   }
+}
+
+/** Fills the whole canvas, margins included, with a colour. */
+export function fillBackground(ctx, colour) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
 }
 
 /** Copies text to the clipboard. Must run inside a user's click. Returns true if a copy was attempted. */

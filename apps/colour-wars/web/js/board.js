@@ -1,54 +1,63 @@
 import { CRITICAL_MASS, DEFAULT_SIZE, EMPTY, MAX_CHAIN_WAVES, MAX_SIZE, MIN_SIZE, STARTING_DOTS } from "./constants.js";
 
-/** Neighbour index lists per board size, computed once: neighbours.get(size)[index] -> [indices]. */
+/** Neighbour index lists per board shape, computed once: neighbours.get("rowsxcols")[index] -> [indices]. */
 const NEIGHBOURS = new Map();
 
-function neighbourTable(size) {
-  let table = NEIGHBOURS.get(size);
+function neighbourTable(rows, cols) {
+  const key = `${rows}x${cols}`;
+  let table = NEIGHBOURS.get(key);
   if (!table) {
     table = [];
-    for (let row = 0; row < size; row++) {
-      for (let col = 0; col < size; col++) {
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
         const list = [];
-        if (row > 0) list.push((row - 1) * size + col);
-        if (row < size - 1) list.push((row + 1) * size + col);
-        if (col > 0) list.push(row * size + col - 1);
-        if (col < size - 1) list.push(row * size + col + 1);
+        if (row > 0) list.push((row - 1) * cols + col);
+        if (row < rows - 1) list.push((row + 1) * cols + col);
+        if (col > 0) list.push(row * cols + col - 1);
+        if (col < cols - 1) list.push(row * cols + col + 1);
         table.push(list);
       }
     }
-    NEIGHBOURS.set(size, table);
+    NEIGHBOURS.set(key, table);
   }
   return table;
 }
 
 /**
  * The game grid stored as two flat row-major arrays:
- *   owners[r * size + c] -> player id owning the cell (0 = empty)
- *   dots[r * size + c]   -> number of dots on the cell
+ *   owners[r * cols + c] -> player id owning the cell (0 = empty)
+ *   dots[r * cols + c]   -> number of dots on the cell
+ * Games are square (size x size). Passing cols makes a rows x cols board of any size, used by the menu's
+ * background; size is then the number of rows.
  */
 export class Board {
-  constructor(size = DEFAULT_SIZE) {
-    if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) {
-      throw new RangeError(`board size must be between ${MIN_SIZE} and ${MAX_SIZE}, got ${size}`);
+  constructor(size = DEFAULT_SIZE, cols = null) {
+    if (cols === null) {
+      if (!Number.isInteger(size) || size < MIN_SIZE || size > MAX_SIZE) {
+        throw new RangeError(`board size must be between ${MIN_SIZE} and ${MAX_SIZE}, got ${size}`);
+      }
+      cols = size;
+    } else if (![size, cols].every((n) => Number.isInteger(n) && n > 0)) {
+      throw new RangeError(`board must be at least 1x1, got ${size}x${cols}`);
     }
     this.size = size;
-    this.owners = new Int8Array(size * size);
-    this.dots = new Int32Array(size * size);
-    this.neighbours = neighbourTable(size);
+    this.cols = cols;
+    this.owners = new Int8Array(size * cols);
+    this.dots = new Int32Array(size * cols);
+    this.neighbours = neighbourTable(size, cols);
     this.lastFrames = [];
     this.recordFrames = true;
   }
 
   inBounds(row, col) {
-    return row >= 0 && row < this.size && col >= 0 && col < this.size;
+    return row >= 0 && row < this.size && col >= 0 && col < this.cols;
   }
 
   index(row, col) {
     if (!Number.isInteger(row) || !Number.isInteger(col) || !this.inBounds(row, col)) {
-      throw new RangeError(`(${row}, ${col}) is outside a ${this.size}x${this.size} board`);
+      throw new RangeError(`(${row}, ${col}) is outside a ${this.size}x${this.cols} board`);
     }
-    return row * this.size + col;
+    return row * this.cols + col;
   }
 
   ownerAt(row, col) {
@@ -60,7 +69,7 @@ export class Board {
   }
 
   neighbourPositions(row, col) {
-    return this.neighbours[this.index(row, col)].map((i) => [Math.floor(i / this.size), i % this.size]);
+    return this.neighbours[this.index(row, col)].map((i) => [Math.floor(i / this.cols), i % this.cols]);
   }
 
   emptyPositions() {
@@ -70,7 +79,7 @@ export class Board {
   positionsOwnedBy(playerId) {
     const out = [];
     for (let i = 0; i < this.owners.length; i++) {
-      if (this.owners[i] === playerId) out.push([Math.floor(i / this.size), i % this.size]);
+      if (this.owners[i] === playerId) out.push([Math.floor(i / this.cols), i % this.cols]);
     }
     return out;
   }
@@ -149,14 +158,13 @@ export class Board {
         }
       }
       if (this.recordFrames) {
-        this.lastFrames.push(this.snapshot(critical.map((i) => [Math.floor(i / this.size), i % this.size])));
+        this.lastFrames.push(this.snapshot(critical.map((i) => [Math.floor(i / this.cols), i % this.cols])));
       }
       if (finished) break;
     }
     return explosions;
   }
 
-  /** Clears every cell a player owns (used when they leave an online game). */
   snapshot(bursts = []) {
     return { bursts, owners: this.owners.slice(), dots: this.dots.slice() };
   }
@@ -164,6 +172,7 @@ export class Board {
   copy() {
     const clone = Object.create(Board.prototype);
     clone.size = this.size;
+    clone.cols = this.cols;
     clone.owners = this.owners.slice();
     clone.dots = this.dots.slice();
     clone.neighbours = this.neighbours;
@@ -176,6 +185,7 @@ export class Board {
     return (
       other instanceof Board &&
       other.size === this.size &&
+      other.cols === this.cols &&
       this.owners.every((v, i) => v === other.owners[i]) &&
       this.dots.every((v, i) => v === other.dots[i])
     );

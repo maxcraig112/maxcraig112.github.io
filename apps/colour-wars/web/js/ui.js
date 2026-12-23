@@ -1,5 +1,5 @@
 /** Minimal immediate-mode widgets for the menus: buttons, steppers, an option picker and a code entry box. */
-import { LeaveGame, centredRect, contains, drawText, fillRoundRect, strokeRoundRect, textWidth } from "./screen.js";
+import { LeaveGame, centredRect, contains, drawText, fillRoundRect, strokeRoundRect, textWidth, fillBackground } from "./screen.js";
 import * as theme from "./theme.js";
 
 const CENTRE_X = theme.CENTRE_X;
@@ -28,8 +28,7 @@ export class Ui {
     this.clicks = this.events.filter((e) => e.type === "click");
     this.mouse = this.screen.mouse;
     this.hand = false;
-    this.ctx.fillStyle = theme.BACKGROUND;
-    this.ctx.fillRect(0, 0, theme.WIDTH, theme.HEIGHT);
+    fillBackground(this.ctx, theme.BACKGROUND);
   }
 
   async end() {

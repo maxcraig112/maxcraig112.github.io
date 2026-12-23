@@ -1,5 +1,14 @@
 import { scaleAt } from "./animation.js";
-import { centredRect, contains, drawText, fillCircle, fillRoundRect, strokeRoundRect, textWidth } from "./screen.js";
+import {
+  centredRect,
+  contains,
+  drawText,
+  fillBackground,
+  fillCircle,
+  fillRoundRect,
+  strokeRoundRect,
+  textWidth,
+} from "./screen.js";
 import * as theme from "./theme.js";
 
 /** text, cut short with an ellipsis if it is wider than maxWidth. */
@@ -108,8 +117,7 @@ export class Renderer {
    */
   draw(ctx, owners, dots, phase, t, highlightId, hover, scores, winner, status = null, hint = "click to play again") {
     const { size } = this.layout;
-    ctx.fillStyle = theme.BACKGROUND;
-    ctx.fillRect(0, 0, theme.WIDTH, theme.HEIGHT);
+    fillBackground(ctx, theme.BACKGROUND);
     const scales = phase ? phase.scales(t) : new Map();
 
     for (let row = 0; row < size; row++) {
@@ -201,8 +209,7 @@ export class Renderer {
   }
 
   drawWinner(ctx, playerId, name, hintText) {
-    ctx.fillStyle = theme.OVERLAY;
-    ctx.fillRect(0, 0, theme.WIDTH, theme.HEIGHT);
+    fillBackground(ctx, theme.OVERLAY);
     const title = `${name.toUpperCase()} WINS`;
     const titleW = textWidth(ctx, title, this.bannerFont);
     const titleH = theme.lineSize(this.bannerFont);

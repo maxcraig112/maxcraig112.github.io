@@ -92,7 +92,7 @@ export class Game {
     if (!Number.isInteger(row) || !Number.isInteger(col) || !this.board.inBounds(row, col)) return false;
     const i = this.indexOf(player.id);
     if (this.isOver() || this.out[i]) return false;
-    const owner = this.board.owners[row * this.board.size + col];
+    const owner = this.board.owners[row * this.board.cols + col];
     return this.placed[i] ? owner === player.id : owner === 0;
   }
 
