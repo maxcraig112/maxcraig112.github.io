@@ -4,7 +4,7 @@
 resource "cloudflare_pages_project" "website" {
   account_id        = var.account_id
   name              = var.project_name
-  production_branch = "HEAD"
+  production_branch = "main"
 
   deployment_configs = {
     production = {

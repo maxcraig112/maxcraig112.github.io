@@ -3,8 +3,10 @@ name: Deploy
 # Builds the site (compiiile + the Colour Wars browser game) and uploads it to the Cloudflare Pages
 # project "website" (Direct Upload, see infra/main.tf), then deploys the Colour Wars relay Worker.
 #
-# Repository secret needed: CLOUDFLARE_API_TOKEN with
-#   Account: Cloudflare Pages Edit, Workers Scripts Edit
+# Repository secrets needed:
+#   CLOUDFLARE_API_TOKEN   Account: Cloudflare Pages Edit, Workers Scripts Edit
+#   COMPIIILE_LICENSE_KEY  compiiile-pro license (passed as COMPIIILE_PRO_LICENSE)
+#   COMPIIILE_PRO_EMAIL    email used to buy compiiile-pro
 # The relay's hostname is a Workers custom domain managed by Terraform (infra/colour-wars.tf).
 
 on:
@@ -38,6 +40,9 @@ jobs:
           node-version: 22
           cache: npm
       - name: Build site (compiiile)
+        env:
+          COMPIIILE_PRO_LICENSE: ${{ secrets.COMPIIILE_LICENSE_KEY }}
+          COMPIIILE_PRO_EMAIL: ${{ secrets.COMPIIILE_PRO_EMAIL }}
         run: |
           npm ci
           npm run build
