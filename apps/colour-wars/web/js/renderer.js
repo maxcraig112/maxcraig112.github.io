@@ -2,6 +2,14 @@ import { scaleAt } from "./animation.js";
 import { centredRect, contains, drawText, fillCircle, fillRoundRect, strokeRoundRect, textWidth } from "./screen.js";
 import * as theme from "./theme.js";
 
+/** text, cut short with an ellipsis if it is wider than maxWidth. */
+function fitText(ctx, text, f, maxWidth) {
+  if (textWidth(ctx, text, f) <= maxWidth) return text;
+  const chars = Array.from(text);
+  while (chars.length > 1 && textWidth(ctx, `${chars.join("").trimEnd()}...`, f) > maxWidth) chars.pop();
+  return `${chars.join("").trimEnd()}...`;
+}
+
 const DOT_LAYOUTS = {
   1: [[0, 0]],
   2: [
@@ -86,6 +94,7 @@ export class Renderer {
   constructor(layout) {
     this.layout = layout;
     this.scoreFont = theme.font(17, true);
+    this.scoreNameFont = theme.font(15);
     this.exitFont = theme.font(14, true);
     this.bannerFont = theme.font(34, true);
     this.hintFont = theme.font(15);
@@ -130,15 +139,20 @@ export class Renderer {
 
   drawTile(ctx, row, col, owner, highlightId, hover) {
     let colour = theme.TILE;
-    if (owner && owner === highlightId) colour = theme.PLAYER_TINTS[owner];
+    if (owner && owner === highlightId && !this.away?.has(owner)) colour = theme.PLAYER_TINTS[owner];
     else if (hover && hover[0] === row && hover[1] === col) colour = theme.TILE_HOVER;
     fillRoundRect(ctx, this.layout.cellRect(row, col), this.layout.radius, colour);
+  }
+
+  /** A player's colour, or grey while they are away (this.away: Set of player ids, set by the view). */
+  colourOf(id) {
+    return this.away?.has(id) ? theme.AWAY_COLOUR : theme.PLAYER_COLOURS[id];
   }
 
   drawPiece(ctx, x, y, owner, dots, scale) {
     if (scale <= 0.01) return;
     const tile = this.layout.tile;
-    fillCircle(ctx, x, y, tile * theme.PIECE_RADIUS * scale, theme.PLAYER_COLOURS[owner]);
+    fillCircle(ctx, x, y, tile * theme.PIECE_RADIUS * scale, this.colourOf(owner));
     const layout = DOT_LAYOUTS[dots];
     if (!layout) {
       drawText(ctx, String(dots), theme.font(Math.max(1, this.pieceSize * scale), true), theme.DOT, x, y);
@@ -149,21 +163,34 @@ export class Renderer {
     for (const [dx, dy] of layout) fillCircle(ctx, x + dx * spread, y + dy * spread, dotRadius, theme.DOT);
   }
 
-  /** One row under the board: a coloured dot and tile count per player, centred. */
+  /** One row under the board: per player a coloured dot, their name and tile count, centred. */
   drawScores(ctx, scores) {
-    const labels = scores.map(([id, count]) => [id, String(count), textWidth(ctx, String(count), this.scoreFont)]);
     const dot = 8;
     const gap = 8;
-    const spacing = 32;
-    const total = labels.reduce((sum, [, , w]) => sum + 2 * dot + gap + w, 0) + spacing * (labels.length - 1);
+    const nameGap = 6;
+    const spacing = 28;
+    // names are shortened (with an ellipsis) so four of them still fit across the window
+    const nameRoom = (theme.WIDTH - 40) / scores.length - (2 * dot + gap + nameGap + spacing + 30);
+    const labels = scores.map(([id, count, name = ""]) => {
+      const short = fitText(ctx, name, this.scoreNameFont, nameRoom);
+      const nameW = short ? textWidth(ctx, short, this.scoreNameFont) + nameGap : 0;
+      const countW = textWidth(ctx, String(count), this.scoreFont);
+      return { id, short, nameW, count: String(count), countW };
+    });
+    const total = labels.reduce((sum, l) => sum + 2 * dot + gap + l.nameW + l.countW, 0) + spacing * (labels.length - 1);
     let x = (theme.WIDTH - total) / 2;
     const { top, boardPx, height } = this.layout;
     const y = top + boardPx + (height - top - boardPx) / 2;
-    for (const [id, text, w] of labels) {
-      fillCircle(ctx, x + dot, y, dot, theme.PLAYER_COLOURS[id]);
+    for (const l of labels) {
+      fillCircle(ctx, x + dot, y, dot, this.colourOf(l.id));
       x += 2 * dot + gap;
-      drawText(ctx, text, this.scoreFont, theme.TEXT, x + w / 2, y);
-      x += w + spacing;
+      if (l.short) {
+        const colour = this.away?.has(l.id) ? theme.MUTED_TEXT : theme.TEXT;
+        drawText(ctx, l.short, this.scoreNameFont, colour, x + (l.nameW - nameGap) / 2, y);
+        x += l.nameW;
+      }
+      drawText(ctx, l.count, this.scoreFont, theme.TEXT, x + l.countW / 2, y);
+      x += l.countW + spacing;
     }
   }
 

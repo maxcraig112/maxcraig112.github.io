@@ -117,10 +117,11 @@ export class GameView {
 
     const [owners, dots] = this.animator.displayState();
     const [phase, t] = this.animator.current();
+    this.renderer.away = new Set(game.players.filter((p) => game.isAway(p.id)).map((p) => p.id));
     const scores = game.players.map((p) => {
       let count = 0;
       for (const owner of owners) if (owner === p.id) count++;
-      return [p.id, count];
+      return [p.id, count, p.name];
     });
     this.renderer.draw(screen.ctx, owners, dots, phase, t, this.highlightId, this.hover, scores, this.winnerBanner,
       this.status, this.resultHint);

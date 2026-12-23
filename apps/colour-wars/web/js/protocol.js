@@ -19,7 +19,13 @@
  *   {"type": "start", "size": 6, "seats": [2, 3, 1], "bots": [...], "names": {...}}
  *        seats are in turn order, shuffled by the relay so a random player goes first
  *   {"type": "move", "seat": 2, "turn": 7, "row": 2, "col": 3}    echoed to everyone, sender included
- *   {"type": "left", "seat": 3, "host_seat": 1}                     a player dropped out of a running game
+ *   {"type": "left", "seat": 3, "host_seat": 1}                     a player dropped out of a running game: their
+ *        turns are skipped and their tiles go grey until they rejoin
+ *   {"type": "rejoined", "seat": 3}                                 they came back (joined with the room code)
+ *   {"type": "resume", "size", "seats", "bots", "names", "present": [1, 3],
+ *    "log": [{"type": "move", ...}, {"type": "left", "seat": 3}, {"type": "rejoined", "seat": 3}]}
+ *        sent instead of start to someone rejoining: replay the log to rebuild the game
+ *        (joining a running game takes back a dropped player's seat, preferring the one this browser had: ?player=ID)
  *   {"type": "closed", "reason": "..."}                             the host left (the room closes), or you were removed
  *   {"type": "error", "message": "..."}
  *

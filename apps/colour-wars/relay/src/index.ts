@@ -21,6 +21,7 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const MAX_BOT_DEPTH = 10;
 const BOT_KEY_PATTERN = /^[a-z0-9_-]{1,24}$/;
 const MAX_NAME_LENGTH = 16;
+const PLAYER_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 type Message = Record<string, unknown> & { type: string };
 
@@ -38,6 +39,9 @@ interface Meta {
   started: boolean;
   bots: Bot[]; // seats the host filled with bots, each with its own agent and depth
   names?: Record<string, string>; // display names players chose, by seat
+  tokens?: Record<string, string>; // each seat's browser id (?player=), to give a returning player their own seat
+  order?: number[]; // seats of the running game, in turn order
+  away?: number[]; // seats of the running game whose player disconnected and may rejoin
 }
 
 /** A display name with control characters removed and whitespace collapsed, or "" if nothing is left. */
@@ -114,7 +118,9 @@ export class Room extends DurableObject<Env> {
     }
 
     const members = this.members(server);
-    if (meta.started) return reject("That game has already started.");
+    const token = url.searchParams.get("player") ?? "";
+    const player = PLAYER_ID_PATTERN.test(token) ? token : "";
+    if (meta.started) return this.rejoin(server, meta, members, player, respond, reject);
     const free = this.freeSeats(meta, members);
     if (free.length === 0) return reject("That room is full.");
 
@@ -122,11 +128,59 @@ export class Room extends DurableObject<Env> {
     server.serializeAttachment({ seat });
     members.set(seat, server);
     if (meta.hostSeat === null) meta.hostSeat = seat;
+    meta.tokens ??= {};
+    if (player) meta.tokens[String(seat)] = player;
     await this.ctx.storage.put("meta", meta);
 
     this.send(server, { type: "welcome", code: meta.code, seat, host_seat: meta.hostSeat });
     this.broadcast(members, this.lobby(meta, members));
     return respond();
+  }
+
+  /**
+   * Someone joining a game that is already running takes back the seat of a player who dropped out: the seat this
+   * browser had if it is free, otherwise the first one. They get the game's log to replay; everyone else hears
+   * "rejoined".
+   */
+  private async rejoin(
+    server: WebSocket,
+    meta: Meta,
+    members: Map<number, WebSocket>,
+    player: string,
+    respond: () => Response,
+    reject: (message: string) => Response,
+  ): Promise<Response> {
+    const away = (meta.away ?? []).filter((s) => !members.has(s));
+    if (away.length === 0) return reject("That game has already started.");
+    const seat = away.find((s) => player && meta.tokens?.[String(s)] === player) ?? away[0];
+    server.serializeAttachment({ seat });
+    members.set(seat, server);
+    meta.away = away.filter((s) => s !== seat);
+    meta.tokens ??= {};
+    if (player) meta.tokens[String(seat)] = player;
+    await this.ctx.storage.put("meta", meta);
+    const log = await this.appendLog({ type: "rejoined", seat });
+
+    this.send(server, { type: "welcome", code: meta.code, seat, host_seat: meta.hostSeat });
+    this.send(server, {
+      type: "resume",
+      size: meta.size,
+      seats: meta.order ?? [],
+      bots: this.botList(meta),
+      names: this.names(meta, meta.order ?? []),
+      log,
+      present: [...members.keys()].sort(),
+    });
+    for (const [other, ws] of members) if (other !== seat) this.send(ws, { type: "rejoined", seat });
+    return respond();
+  }
+
+  /** The running game's events (moves, leaves, rejoins), which a rejoining player replays. Returns the log. */
+  private async appendLog(event: Message): Promise<Message[]> {
+    const log = (await this.ctx.storage.get<Message[]>("log")) ?? [];
+    log.push(event);
+    await this.ctx.storage.put("log", log);
+    return log;
   }
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
@@ -147,15 +201,18 @@ export class Room extends DurableObject<Env> {
       } else if (members.size + meta.bots.length < MIN_PLAYERS) {
         this.send(ws, { type: "error", message: `Need at least ${MIN_PLAYERS} players.` });
       } else {
-        meta.started = true;
-        await this.ctx.storage.put("meta", meta);
         const seats = shuffle([...members.keys(), ...meta.bots.map((b) => b.seat)]);
+        meta.started = true;
+        meta.order = seats;
+        meta.away = []; // anyone still away from the last game is out of this one
+        await this.ctx.storage.put("meta", meta);
+        await this.ctx.storage.put("log", []);
         this.broadcast(members, {
           type: "start",
           size: meta.size,
           seats,
           bots: this.botList(meta),
-          names: this.names(meta, members),
+          names: this.names(meta, [...members.keys()]),
         });
       }
     } else if (message.type === "set_name") {
@@ -182,7 +239,9 @@ export class Room extends DurableObject<Env> {
         }
         mover = message.seat as number;
       }
-      this.broadcast(members, { type: "move", seat: mover, turn, row, col });
+      const event = { type: "move", seat: mover, turn, row, col };
+      await this.appendLog(event);
+      this.broadcast(members, event);
     }
   }
 
@@ -207,6 +266,7 @@ export class Room extends DurableObject<Env> {
       const removed = members.get(target)!;
       members.delete(target);
       if (meta.names) delete meta.names[String(target)];
+      if (meta.tokens) delete meta.tokens[String(target)];
       this.send(removed, { type: "closed", reason: "The host removed you from the room." });
       removed.serializeAttachment(null);
       try {
@@ -255,11 +315,16 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
       return;
     }
-    if (meta.names) delete meta.names[String(seat)];
-    await this.ctx.storage.put("meta", meta);
     if (meta.started) {
+      // keep their seat, name and id so they can rejoin with the room code
+      if (meta.order?.includes(seat) && !meta.away?.includes(seat)) meta.away = [...(meta.away ?? []), seat];
+      await this.ctx.storage.put("meta", meta);
+      await this.appendLog({ type: "left", seat });
       this.broadcast(members, { type: "left", seat, host_seat: meta.hostSeat });
     } else {
+      if (meta.names) delete meta.names[String(seat)];
+      if (meta.tokens) delete meta.tokens[String(seat)];
+      await this.ctx.storage.put("meta", meta);
       this.broadcast(members, this.lobby(meta, members));
     }
   }
@@ -296,14 +361,14 @@ export class Room extends DurableObject<Env> {
       host_seat: meta.hostSeat,
       seats: [...members.keys()].sort(),
       bots: this.botList(meta),
-      names: this.names(meta, members),
+      names: this.names(meta, [...members.keys()]),
     };
   }
 
-  /** Chosen names of the players still in the room, keyed by seat. */
-  private names(meta: Meta, members: Map<number, WebSocket>): Record<string, string> {
+  /** Chosen names of the given seats, keyed by seat. */
+  private names(meta: Meta, seats: number[]): Record<string, string> {
     const names: Record<string, string> = {};
-    for (const seat of members.keys()) {
+    for (const seat of seats) {
       const name = meta.names?.[String(seat)];
       if (name) names[String(seat)] = name;
     }

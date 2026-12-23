@@ -38,6 +38,7 @@ export class Game {
     this.winnerIndex = -1;
     this.placed = new Uint8Array(players.length);
     this.out = new Uint8Array(players.length);
+    this.away = new Uint8Array(players.length); // online players who disconnected: skipped, tiles shown grey
     this.history = [];
   }
 
@@ -61,6 +62,10 @@ export class Game {
 
   hasPlaced(playerId) {
     return this.placed[this.indexOf(playerId)] === 1;
+  }
+
+  isAway(playerId) {
+    return this.away[this.indexOf(playerId)] === 1;
   }
 
   isAlive(playerId) {
@@ -119,24 +124,23 @@ export class Game {
     this.players.forEach((player, i) => {
       if (this.placed[i] && !this.out[i] && this.board.tileCount(player.id) === 0) this.out[i] = 1;
     });
-    const alive = [];
-    this.players.forEach((_, i) => !this.out[i] && alive.push(i));
-    const everyoneStarted = this.players.every((_, i) => this.placed[i] || this.out[i]);
-    if (alive.length === 1 && everyoneStarted) this.winnerIndex = alive[0];
+    // an away player who never placed has nothing on the board, so they can't stop someone winning
+    const contenders = [];
+    this.players.forEach((_, i) => !this.out[i] && !(this.away[i] && !this.placed[i]) && contenders.push(i));
+    const everyoneStarted = this.players.every((_, i) => this.placed[i] || this.out[i] || this.away[i]);
+    if (contenders.length === 1 && everyoneStarted) this.winnerIndex = contenders[0];
   }
 
-  /** Removes a player who left: their tiles are cleared and play moves on if it was their turn. */
-  forfeit(playerId) {
+  /**
+   * Marks an online player as away (disconnected) or back. Away players keep their tiles (drawn grey, still
+   * capturable) but their turns are skipped until they rejoin.
+   */
+  setAway(playerId, away) {
     const index = this.indexOf(playerId);
-    if (this.out[index] || this.isOver()) return;
-    this.out[index] = 1;
-    this.board.removePlayer(playerId);
-    const wasCurrent = this.currentIndex === index;
+    if (this.isOver() || this.out[index] || Boolean(this.away[index]) === away) return;
+    this.away[index] = away ? 1 : 0;
     this.updateEliminations();
-    const alive = [];
-    this.players.forEach((_, i) => !this.out[i] && alive.push(i));
-    if (!this.isOver() && alive.length === 1) this.winnerIndex = alive[0];
-    if (wasCurrent && !this.isOver()) this.moveToNextAlive();
+    if (away && this.currentIndex === index && !this.isOver()) this.moveToNextAlive();
   }
 
   advanceTurn() {
@@ -147,7 +151,7 @@ export class Game {
   moveToNextAlive() {
     for (let n = 0; n < this.players.length; n++) {
       this.currentIndex = (this.currentIndex + 1) % this.players.length;
-      if (!this.out[this.currentIndex]) return;
+      if (!this.out[this.currentIndex] && !this.away[this.currentIndex]) return;
     }
   }
 
@@ -162,6 +166,7 @@ export class Game {
     child.winnerIndex = this.winnerIndex;
     child.placed = this.placed.slice();
     child.out = this.out.slice();
+    child.away = this.away.slice();
     child.history = [];
     return child;
   }
@@ -191,6 +196,7 @@ export class Game {
       winnerIndex: this.winnerIndex,
       placed: Array.from(this.placed),
       out: Array.from(this.out),
+      away: Array.from(this.away),
     };
   }
 
@@ -203,6 +209,7 @@ export class Game {
     game.winnerIndex = data.winnerIndex;
     game.placed.set(data.placed);
     game.out.set(data.out);
+    if (data.away) game.away.set(data.away);
     return game;
   }
 }

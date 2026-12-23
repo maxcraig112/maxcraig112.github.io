@@ -2,6 +2,7 @@
  * WebSocket connection to the relay with the interface the screens poll once per frame:
  *   send(message), poll() -> messages, status ("connecting" / "open" / "closed"), error, close()
  */
+import { playerId } from "./profile.js";
 import * as protocol from "./protocol.js";
 
 // The relay deployed from apps/colour-wars/relay (custom domain in infra/colour-wars.tf).
@@ -82,6 +83,8 @@ export class Connection {
   }
 }
 
-export function connect(path, baseUrl = null) {
-  return new Connection((baseUrl ?? relayUrl()) + path);
+export function connect(path, baseUrl = null, player = null) {
+  const id = player ?? (typeof localStorage === "undefined" ? "" : playerId());
+  const query = id ? `${path.includes("?") ? "&" : "?"}player=${encodeURIComponent(id)}` : "";
+  return new Connection((baseUrl ?? relayUrl()) + path + query);
 }

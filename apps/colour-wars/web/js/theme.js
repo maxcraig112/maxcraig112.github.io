@@ -11,6 +11,9 @@ export const PLAYER_COLOURS = {
   4: "rgb(247, 186, 52)",
 };
 
+/** Pieces of a player who disconnected from an online game, until they rejoin. */
+export const AWAY_COLOUR = "rgb(168, 166, 160)";
+
 export const PLAYER_TINTS = {
   1: "rgb(247, 200, 192)",
   2: "rgb(164, 222, 242)",

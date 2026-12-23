@@ -180,6 +180,8 @@ function statusText(session) {
   if (session.pendingMove) return "Sending...";
   if (session.myTurn) return "Your turn";
   if (session.botSeats.has(game.currentPlayer.id)) return `${game.currentPlayer.name} is thinking`;
+  const away = game.players.filter((p) => game.isAway(p.id) && game.isAlive(p.id));
+  if (away.length) return `Waiting for ${game.currentPlayer.name}  -  ${away.map((p) => p.name).join(", ")} left`;
   return `Waiting for ${game.currentPlayer.name}`;
 }
 
@@ -196,8 +198,6 @@ async function play(connection, session, view) {
       if (event.kind === "move" && session.game === game) {
         view.status = null;
         await view.animateMove(game, event.record);
-      } else if (event.kind === "left" && session.game === game) {
-        view.resync(game);
       }
     }
     if (game.isOver()) break;

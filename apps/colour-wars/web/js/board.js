@@ -157,13 +157,6 @@ export class Board {
   }
 
   /** Clears every cell a player owns (used when they leave an online game). */
-  removePlayer(playerId) {
-    for (let i = 0; i < this.owners.length; i++) {
-      if (this.owners[i] === playerId) this.owners[i] = EMPTY;
-      if (this.owners[i] === EMPTY) this.dots[i] = 0;
-    }
-  }
-
   snapshot(bursts = []) {
     return { bursts, owners: this.owners.slice(), dots: this.dots.slice() };
   }

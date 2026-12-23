@@ -80,15 +80,19 @@ export class OnlineSession {
         this.lobbyBots = botsOf(message);
         this.names = namesOf(message);
         return { kind: "lobby" };
-      case "start": {
-        this.size = message.size;
-        this.botSeats = botsOf(message);
-        if (message.names) this.names = namesOf(message);
-        this.lobbyBots = new Map(this.botSeats);
+      case "start":
+        this.beginGame(message);
         this.lobbySeats = message.seats.filter((s) => !this.botSeats.has(s));
-        const players = message.seats.map((s) => makePlayer(s, this.playerLabel(s), seatName(s)[0], "network"));
-        this.game = new Game(players, this.size);
+        return { kind: "start" };
+      case "resume": {
+        // we rejoined a running game: rebuild it by replaying everything that happened, in order
+        this.beginGame(message);
+        for (const event of message.log ?? []) {
+          if (event.type === "move") this.applyMove(event);
+          else this.setAway(event.seat, event.type === "left");
+        }
         this.pendingSeat = null;
+        this.lobbySeats = [...(message.present ?? [])];
         return { kind: "start" };
       }
       case "move":
@@ -97,8 +101,14 @@ export class OnlineSession {
         this.hostSeat = message.host_seat ?? this.hostSeat;
         const seat = message.seat;
         this.lobbySeats = this.lobbySeats.filter((s) => s !== seat);
-        if (this.game && this.game.players.some((p) => p.id === seat)) this.game.forfeit(seat);
+        this.setAway(seat, true);
         return { kind: "left", seat, text: `${this.nameOf(seat)} left the game` };
+      }
+      case "rejoined": {
+        const seat = message.seat;
+        if (!this.lobbySeats.includes(seat)) this.lobbySeats = [...this.lobbySeats, seat].sort();
+        this.setAway(seat, false);
+        return { kind: "rejoined", seat, text: `${this.nameOf(seat)} rejoined` };
       }
       case "closed":
         return { kind: "closed", text: message.reason ?? "The room closed." };
@@ -107,6 +117,21 @@ export class OnlineSession {
       default:
         return null;
     }
+  }
+
+  /** A new game from a start (or resume) message: seats in turn order, bots and names. */
+  beginGame(message) {
+    this.size = message.size;
+    this.botSeats = botsOf(message);
+    if (message.names) this.names = namesOf(message);
+    this.lobbyBots = new Map(this.botSeats);
+    const players = message.seats.map((s) => makePlayer(s, this.playerLabel(s), seatName(s)[0], "network"));
+    this.game = new Game(players, this.size);
+    this.pendingSeat = null;
+  }
+
+  setAway(seat, away) {
+    if (this.game && this.game.players.some((p) => p.id === seat)) this.game.setAway(seat, away);
   }
 
   applyMove(message) {
