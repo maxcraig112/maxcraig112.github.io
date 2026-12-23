@@ -99,6 +99,15 @@ export class Ui {
   }
 
   /** Label on the left, [-] value [+] on the right. Returns the (possibly changed) value. */
+  /** A labelled row with < and > to cycle through options (stepper layout). Returns the new index. */
+  choice(label, options, index, y, enabled = true) {
+    this.text(label, this.bodyFont, enabled ? theme.TEXT : theme.DISABLED, [CENTRE_X - 130, y]);
+    if (this.button("<", [CENTRE_X + 50, y], 44, 40, enabled)) index = (index - 1 + options.length) % options.length;
+    this.text(options[index], this.buttonFont, enabled ? theme.TEXT : theme.DISABLED, [CENTRE_X + 125, y]);
+    if (this.button(">", [CENTRE_X + 200, y], 44, 40, enabled)) index = (index + 1) % options.length;
+    return index;
+  }
+
   stepper(label, value, low, high, y, shown = null, enabled = true) {
     this.text(label, this.bodyFont, enabled ? theme.TEXT : theme.DISABLED, [CENTRE_X - 130, y]);
     if (this.button("-", [CENTRE_X + 50, y], 44, 40, enabled && value > low)) value -= 1;

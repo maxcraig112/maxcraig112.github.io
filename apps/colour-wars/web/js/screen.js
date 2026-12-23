@@ -5,6 +5,7 @@
  *
  * Events: { type: "click", x, y } in logical pixels, or { type: "key", key, char } (char is a typed character or "").
  */
+import { unlock as unlockSound } from "./sound.js";
 import * as theme from "./theme.js";
 
 /** The user left the current game or menu (Exit / Back / Esc). Menus catch it and return to the previous screen. */
@@ -42,6 +43,7 @@ export class Screen {
     });
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
+      unlockSound(); // browsers allow audio only after a user gesture
       const point = toLogical(event);
       this.mouse = point;
       this.events.push({ type: "click", ...point });
@@ -54,6 +56,7 @@ export class Screen {
 
     window.addEventListener("keydown", (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      unlockSound();
       if (event.key === "Escape" || event.key === "Backspace" || event.key === "Enter") {
         this.events.push({ type: "key", key: event.key, char: "" });
         event.preventDefault();

@@ -11,6 +11,10 @@ export const PLAYER_COLOURS = {
   4: "rgb(247, 186, 52)",
 };
 
+/** Blocked tiles (Obstacles mode). */
+export const BLOCKED = "rgb(186, 183, 175)";
+export const BLOCKED_INNER = "rgb(168, 165, 157)";
+
 /** Pieces of a player who disconnected from an online game, until they rejoin. */
 export const AWAY_COLOUR = "rgb(168, 166, 160)";
 

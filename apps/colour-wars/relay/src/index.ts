@@ -22,6 +22,7 @@ const MAX_BOT_DEPTH = 10;
 const BOT_KEY_PATTERN = /^[a-z0-9_-]{1,24}$/;
 const MAX_NAME_LENGTH = 16;
 const PLAYER_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const MODES = ["classic", "obstacles"]; // keep in step with web/js/modes.js
 
 type Message = Record<string, unknown> & { type: string };
 
@@ -35,6 +36,8 @@ interface Meta {
   code: string;
   size: number;
   maxPlayers: number;
+  mode?: string; // game mode (classic when missing)
+  seed?: number; // the running game's random seed: clients build the board (obstacles) from mode + seed
   hostSeat: number | null;
   started: boolean;
   bots: Bot[]; // seats the host filled with bots, each with its own agent and depth
@@ -112,7 +115,17 @@ export class Room extends DurableObject<Env> {
       if (!Number.isInteger(maxPlayers) || maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) {
         return reject(`Players must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`);
       }
-      meta = { code: url.searchParams.get("code") ?? "", size, maxPlayers, hostSeat: null, started: false, bots: [] };
+      const mode = url.searchParams.get("mode") ?? "classic";
+      if (!MODES.includes(mode)) return reject("Unknown game mode.");
+      meta = {
+        code: url.searchParams.get("code") ?? "",
+        size,
+        maxPlayers,
+        mode,
+        hostSeat: null,
+        started: false,
+        bots: [],
+      };
     } else if (!meta) {
       return reject("No room with that code.");
     }
@@ -165,6 +178,8 @@ export class Room extends DurableObject<Env> {
     this.send(server, {
       type: "resume",
       size: meta.size,
+      mode: meta.mode ?? "classic",
+      seed: meta.seed ?? 0,
       seats: meta.order ?? [],
       bots: this.botList(meta),
       names: this.names(meta, meta.order ?? []),
@@ -204,12 +219,15 @@ export class Room extends DurableObject<Env> {
         const seats = shuffle([...members.keys(), ...meta.bots.map((b) => b.seat)]);
         meta.started = true;
         meta.order = seats;
+        meta.seed = crypto.getRandomValues(new Uint32Array(1))[0];
         meta.away = []; // anyone still away from the last game is out of this one
         await this.ctx.storage.put("meta", meta);
         await this.ctx.storage.put("log", []);
         this.broadcast(members, {
           type: "start",
           size: meta.size,
+          mode: meta.mode ?? "classic",
+          seed: meta.seed,
           seats,
           bots: this.botList(meta),
           names: this.names(meta, [...members.keys()]),
@@ -225,6 +243,13 @@ export class Room extends DurableObject<Env> {
       for (const key of Object.keys(meta.tokens ?? {})) if (!members.has(Number(key))) delete meta.tokens![key];
       await this.ctx.storage.put("meta", meta);
       await this.ctx.storage.put("log", []);
+      this.broadcast(members, this.lobby(meta, members));
+    } else if (message.type === "set_mode") {
+      if (seat !== meta.hostSeat || meta.started || typeof message.mode !== "string" || !MODES.includes(message.mode)) {
+        return;
+      }
+      meta.mode = message.mode;
+      await this.ctx.storage.put("meta", meta);
       this.broadcast(members, this.lobby(meta, members));
     } else if (message.type === "set_name") {
       if (meta.started) return;
@@ -244,7 +269,10 @@ export class Room extends DurableObject<Env> {
       }
       let mover = seat;
       if (message.seat !== undefined && message.seat !== seat) {
-        if (seat !== meta.hostSeat || !meta.bots.some((b) => b.seat === message.seat)) {
+        // the host moves for bots, and for anyone whose turn timer ran out
+        const forBot = meta.bots.some((b) => b.seat === message.seat);
+        const timedOut = message.timeout === true && (meta.order ?? []).includes(message.seat as number);
+        if (seat !== meta.hostSeat || !(forBot || timedOut)) {
           this.send(ws, { type: "error", message: "You can only move for yourself." });
           return;
         }
@@ -369,6 +397,7 @@ export class Room extends DurableObject<Env> {
       code: meta.code,
       size: meta.size,
       max_players: meta.maxPlayers,
+      mode: meta.mode ?? "classic",
       host_seat: meta.hostSeat,
       seats: [...members.keys()].sort(),
       bots: this.botList(meta),

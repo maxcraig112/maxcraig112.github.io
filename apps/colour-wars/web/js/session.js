@@ -1,6 +1,7 @@
 /** Turns relay messages into game state. Kept free of the DOM so lockstep play can be tested in Node. */
 import { seatName } from "./constants.js";
 import { Game, makePlayer } from "./game.js";
+import { applyMode } from "./modes.js";
 import * as protocol from "./protocol.js";
 
 function namesOf(message) {
@@ -23,6 +24,7 @@ export class OnlineSession {
     this.code = "";
     this.size = 5;
     this.maxPlayers = 2;
+    this.mode = "classic";
     this.lobbySeats = [];
     this.lobbyBots = new Map(); // seat -> { agent, depth }
     this.botSeats = new Map(); // bots in the running game
@@ -75,6 +77,7 @@ export class OnlineSession {
         this.code = message.code;
         this.size = message.size;
         this.maxPlayers = message.max_players;
+        this.mode = message.mode ?? "classic";
         this.hostSeat = message.host_seat;
         this.lobbySeats = [...message.seats];
         this.lobbyBots = botsOf(message);
@@ -127,6 +130,8 @@ export class OnlineSession {
     this.lobbyBots = new Map(this.botSeats);
     const players = message.seats.map((s) => makePlayer(s, this.playerLabel(s), seatName(s)[0], "network"));
     this.game = new Game(players, this.size);
+    this.mode = message.mode ?? this.mode;
+    applyMode(this.game, this.mode, message.seed ?? 0);
     this.pendingSeat = null;
   }
 
@@ -148,8 +153,8 @@ export class OnlineSession {
   }
 
   /** Builds our move, or (host only) a bot seat's move, and marks it as waiting for the echo. */
-  moveMessage(move, seat = null) {
+  moveMessage(move, seat = null, timeout = false) {
     this.pendingSeat = seat ?? this.seat;
-    return protocol.move(this.game.turn, move[0], move[1], seat);
+    return protocol.move(this.game.turn, move[0], move[1], seat, timeout);
   }
 }

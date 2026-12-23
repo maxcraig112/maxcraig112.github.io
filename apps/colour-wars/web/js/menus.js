@@ -1,6 +1,7 @@
 /** Menu screens. Each is an async function that returns the player's choice, or throws LeaveGame on Back / Esc. */
 import { allEntries } from "./agents.js";
 import { MAX_SIZE, MIN_SIZE } from "./constants.js";
+import { MODES, modeIndex } from "./modes.js";
 import * as protocol from "./protocol.js";
 import { LeaveGame, centredRect, strokeRoundRect } from "./screen.js";
 import * as theme from "./theme.js";
@@ -16,11 +17,11 @@ export const MAX_SEARCH_DEPTH = 8;
 export const sizeLabel = (size) => `${size} x ${size}`;
 
 export function singleplayerSettings() {
-  return { agentKey: "cell", depth: DEFAULT_SEARCH_DEPTH, opponents: 1, size: DEFAULT_BOARD_SIZE };
+  return { agentKey: "cell", depth: DEFAULT_SEARCH_DEPTH, opponents: 1, size: DEFAULT_BOARD_SIZE, mode: "classic" };
 }
 
 export function hostSettings() {
-  return { size: DEFAULT_BOARD_SIZE, maxPlayers: 2 };
+  return { size: DEFAULT_BOARD_SIZE, maxPlayers: 2, mode: "classic" };
 }
 
 /** The last bot picked in the lobby, so the next Add bot starts from it. */
@@ -51,10 +52,11 @@ export async function singleplayerSetup(ui, settings) {
     index = ui.picker(entries.map((e) => e.displayName), index, 160);
     const entry = entries[index];
     ui.wrapped(entry.description, ui.smallFont, theme.MUTED_TEXT, CENTRE_X, 200, 400);
-    settings.depth = ui.stepper("Search depth", settings.depth, 1, MAX_SEARCH_DEPTH, 270,
+    settings.depth = ui.stepper("Search depth", settings.depth, 1, MAX_SEARCH_DEPTH, 258,
       entry.takesDepth ? String(settings.depth) : "-", entry.takesDepth);
-    settings.opponents = ui.stepper("Opponents", settings.opponents, 1, protocol.MAX_PLAYERS - 1, 330);
-    settings.size = ui.stepper("Grid size", settings.size, MIN_SIZE, MAX_SIZE, 390, sizeLabel(settings.size));
+    settings.opponents = ui.stepper("Opponents", settings.opponents, 1, protocol.MAX_PLAYERS - 1, 310);
+    settings.size = ui.stepper("Grid size", settings.size, MIN_SIZE, MAX_SIZE, 362, sizeLabel(settings.size));
+    settings.mode = modeRow(ui, settings.mode, 414);
     if (ui.button("Back", [CENTRE_X - 120, 500], 200)) throw new LeaveGame();
     if (ui.button("Start", [CENTRE_X + 120, 500], 200, 48, true, true)) {
       settings.agentKey = entry.key;
@@ -62,6 +64,11 @@ export async function singleplayerSetup(ui, settings) {
     }
     await ui.end();
   }
+}
+
+/** The game mode row (Classic / Obstacles ...). Returns the chosen mode's key. */
+export function modeRow(ui, mode, y, enabled = true) {
+  return MODES[ui.choice("Mode", MODES.map((m) => m.name), modeIndex(mode), y, enabled)].key;
 }
 
 /** Returns "host" or "join". */
@@ -82,6 +89,8 @@ export async function hostSetup(ui, settings) {
     ui.title("Host a game");
     settings.size = ui.stepper("Grid size", settings.size, MIN_SIZE, MAX_SIZE, 200, sizeLabel(settings.size));
     settings.maxPlayers = ui.stepper("Players", settings.maxPlayers, protocol.MIN_PLAYERS, protocol.MAX_PLAYERS, 270);
+    settings.mode = modeRow(ui, settings.mode, 340);
+    ui.wrapped(MODES[modeIndex(settings.mode)].description, ui.smallFont, theme.MUTED_TEXT, CENTRE_X, 390, 400);
     if (ui.button("Back", [CENTRE_X - 120, 500], 200)) throw new LeaveGame();
     if (ui.button("Create room", [CENTRE_X + 120, 500], 200, 48, true, true)) return settings;
     await ui.end();

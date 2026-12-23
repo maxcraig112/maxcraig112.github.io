@@ -92,8 +92,9 @@ export class Game {
     if (!Number.isInteger(row) || !Number.isInteger(col) || !this.board.inBounds(row, col)) return false;
     const i = this.indexOf(player.id);
     if (this.isOver() || this.out[i]) return false;
-    const owner = this.board.owners[row * this.board.cols + col];
-    return this.placed[i] ? owner === player.id : owner === 0;
+    const index = row * this.board.cols + col;
+    const owner = this.board.owners[index];
+    return this.placed[i] ? owner === player.id : owner === 0 && !this.board.isBlocked(index);
   }
 
   /** Applies a move for the current player and advances the turn. Returns the move record. */
@@ -112,6 +113,7 @@ export class Game {
       move: [row, col],
       explosions,
       placement,
+      blocked: this.board.blocked,
       frames: this.board.lastFrames,
     };
     this.history.push(record);
@@ -197,11 +199,13 @@ export class Game {
       placed: Array.from(this.placed),
       out: Array.from(this.out),
       away: Array.from(this.away),
+      blocked: this.board.blockedIndices(),
     };
   }
 
   static fromJSON(data) {
     const game = new Game(data.players, data.size);
+    if (data.blocked?.length) game.board.setBlocked(data.blocked);
     game.board.owners.set(data.owners);
     game.board.dots.set(data.dots);
     game.currentIndex = data.currentIndex;

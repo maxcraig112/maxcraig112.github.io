@@ -45,6 +45,7 @@ export class Board {
     this.owners = new Int8Array(size * cols);
     this.dots = new Int32Array(size * cols);
     this.neighbours = neighbourTable(size, cols);
+    this.blocked = null; // Uint8Array of blocked cells (Obstacles mode), or null
     this.lastFrames = [];
     this.recordFrames = true;
   }
@@ -72,8 +73,38 @@ export class Board {
     return this.neighbours[this.index(row, col)].map((i) => [Math.floor(i / this.cols), i % this.cols]);
   }
 
+  /** Blocks cells (by index): nothing can be placed on them and bursts skip them. */
+  setBlocked(indices) {
+    const blocked = new Uint8Array(this.owners.length);
+    for (const i of indices) {
+      blocked[i] = 1;
+      this.owners[i] = EMPTY;
+      this.dots[i] = 0;
+    }
+    this.blocked = blocked;
+    this.neighbours = neighbourTable(this.size, this.cols).map((list, i) =>
+      blocked[i] ? [] : list.filter((j) => !blocked[j]),
+    );
+  }
+
+  isBlocked(index) {
+    return this.blocked !== null && this.blocked[index] === 1;
+  }
+
+  /** Indices of blocked cells. */
+  blockedIndices() {
+    const out = [];
+    if (this.blocked) this.blocked.forEach((b, i) => b && out.push(i));
+    return out;
+  }
+
   emptyPositions() {
-    return this.positionsOwnedBy(EMPTY);
+    if (!this.blocked) return this.positionsOwnedBy(EMPTY);
+    const out = [];
+    for (let i = 0; i < this.owners.length; i++) {
+      if (this.owners[i] === EMPTY && !this.blocked[i]) out.push([Math.floor(i / this.cols), i % this.cols]);
+    }
+    return out;
   }
 
   positionsOwnedBy(playerId) {
@@ -176,6 +207,7 @@ export class Board {
     clone.owners = this.owners.slice();
     clone.dots = this.dots.slice();
     clone.neighbours = this.neighbours;
+    clone.blocked = this.blocked; // never changes during a game, so it can be shared
     clone.lastFrames = [];
     clone.recordFrames = this.recordFrames;
     return clone;

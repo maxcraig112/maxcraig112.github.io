@@ -97,6 +97,14 @@ export class Layout {
   overExit(x, y) {
     return contains(this.exitRect(), x, y);
   }
+
+  soundRect() {
+    return { x: theme.WIDTH - 14 - 76, y: 10, w: 76, h: 28 };
+  }
+
+  overSound(x, y) {
+    return contains(this.soundRect(), x, y);
+  }
 }
 
 export class Renderer {
@@ -115,7 +123,8 @@ export class Renderer {
    * owners / dots: flat row-major arrays. highlightId: whose tiles get tinted. hover: [row, col] or null.
    * scores: [[playerId, tiles]]. winner: [playerId, name] or null.
    */
-  draw(ctx, owners, dots, phase, t, highlightId, hover, scores, winner, status = null, hint = "click to play again") {
+  draw(ctx, owners, dots, phase, t, highlightId, hover, scores, winner, status = null, hint = "click to play again",
+    muted = false) {
     const { size } = this.layout;
     fillBackground(ctx, theme.BACKGROUND);
     const scales = phase ? phase.scales(t) : new Map();
@@ -141,11 +150,21 @@ export class Renderer {
 
     this.drawScores(ctx, scores);
     this.drawExitButton(ctx);
+    this.drawSoundButton(ctx, muted);
     if (status && !winner) drawText(ctx, status, this.statusFont, theme.TEXT, theme.WIDTH / 2, this.layout.top / 2);
     if (winner) this.drawWinner(ctx, winner[0], winner[1], hint);
   }
 
   drawTile(ctx, row, col, owner, highlightId, hover) {
+    const rect = this.layout.cellRect(row, col);
+    if (this.blocked?.[row * this.layout.size + col]) {
+      // a blocked tile: a darker, sunken stone
+      fillRoundRect(ctx, rect, this.layout.radius, theme.BLOCKED);
+      const inset = rect.w * 0.18;
+      const inner = { x: rect.x + inset, y: rect.y + inset, w: rect.w - 2 * inset, h: rect.h - 2 * inset };
+      fillRoundRect(ctx, inner, this.layout.radius * 0.6, theme.BLOCKED_INNER);
+      return;
+    }
     let colour = theme.TILE;
     if (owner && owner === highlightId && !this.away?.has(owner)) colour = theme.PLAYER_TINTS[owner];
     else if (hover && hover[0] === row && hover[1] === col) colour = theme.TILE_HOVER;
@@ -206,6 +225,13 @@ export class Renderer {
     const rect = this.layout.exitRect();
     strokeRoundRect(ctx, rect, theme.BUTTON_RADIUS, theme.TEXT, 2);
     drawText(ctx, "Exit", this.exitFont, theme.TEXT, rect.x + rect.w / 2, rect.y + rect.h / 2);
+  }
+
+  drawSoundButton(ctx, muted) {
+    const rect = this.layout.soundRect();
+    const colour = muted ? theme.MUTED_TEXT : theme.TEXT;
+    strokeRoundRect(ctx, rect, theme.BUTTON_RADIUS, colour, 2);
+    drawText(ctx, muted ? "Muted" : "Sound", this.exitFont, colour, rect.x + rect.w / 2, rect.y + rect.h / 2);
   }
 
   drawWinner(ctx, playerId, name, hintText) {

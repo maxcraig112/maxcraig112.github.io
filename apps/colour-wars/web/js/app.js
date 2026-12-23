@@ -7,6 +7,7 @@ import { Game, makePlayer } from "./game.js";
 import { GameView, playGame } from "./graphics.js";
 import * as menus from "./menus.js";
 import { runRoom } from "./online.js";
+import { applyMode, newSeed } from "./modes.js";
 import { savedName } from "./profile.js";
 import * as protocol from "./protocol.js";
 import { LeaveGame } from "./screen.js";
@@ -47,10 +48,11 @@ export function buildFromSpecs(specs) {
 }
 
 /** Plays games with rematches until the player leaves (Exit / Esc). */
-async function playGames(view, makePlayers, size) {
+async function playGames(view, makePlayers, size, mode = "classic") {
   try {
     for (;;) {
       const game = new Game(makePlayers(), size);
+      applyMode(game, mode, newSeed()); // a fresh obstacle layout every game
       await playGame(game, view);
       if (!(await view.showResult(game))) return;
     }
@@ -61,7 +63,7 @@ async function playGames(view, makePlayers, size) {
 
 async function singleplayer(ui, settings) {
   await menus.singleplayerSetup(ui, settings);
-  await playGames(new GameView(ui.screen), () => buildSingleplayer(settings), settings.size);
+  await playGames(new GameView(ui.screen), () => buildSingleplayer(settings), settings.size, settings.mode);
 }
 
 async function multiplayer(ui, host, botChoice) {
@@ -69,7 +71,7 @@ async function multiplayer(ui, host, botChoice) {
   let path;
   if (choice === "host") {
     const settings = await menus.hostSetup(ui, host);
-    path = protocol.hostPath(settings.size, settings.maxPlayers);
+    path = protocol.hostPath(settings.size, settings.maxPlayers, settings.mode);
   } else {
     path = protocol.joinPath(await menus.joinSetup(ui));
   }

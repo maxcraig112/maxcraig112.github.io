@@ -23,6 +23,7 @@ export class Phase {
     this.growing = growing;
     this.swelling = swelling;
     this.projectiles = projectiles;
+    this.sound = null; // played when the phase starts: { kind: "place" } | { kind: "level", dots } | { kind: "pop", combo, count }
   }
 
   scales(t) {
@@ -58,8 +59,11 @@ function neighbours([r, c], rows, cols) {
   ].filter(([nr, nc]) => nr >= 0 && nr < rows && nc >= 0 && nc < cols);
 }
 
-/** Animation phases for one move. cols: the board's width, only needed for a non-square board. */
-export function buildMovePhases(frames, move, playerId, placed, cols = null) {
+/**
+ * Animation phases for one move. cols: the board's width, only needed for a non-square board. blocked: the board's
+ * blocked cells (Obstacles mode), which bursts don't send pieces to.
+ */
+export function buildMovePhases(frames, move, playerId, placed, cols = null, blocked = null) {
   const first = frames[0];
   const size = cols ?? Math.round(Math.sqrt(first.owners.length));
   const rows = first.owners.length / size;
@@ -67,6 +71,10 @@ export function buildMovePhases(frames, move, playerId, placed, cols = null) {
   const phases = [
     new Phase(theme.POP_DURATION, first.owners, first.dots, placed ? { growing: tapped } : { popping: tapped }),
   ];
+  const tappedDots = first.dots[move[0] * size + move[1]];
+  if (placed) phases[0].sound = { kind: "place" };
+  else if (tappedDots < CRITICAL_MASS) phases[0].sound = { kind: "level", dots: tappedDots };
+  let wave = 0;
 
   let previous = first;
   for (const frame of frames.slice(1)) {
@@ -82,9 +90,14 @@ export function buildMovePhases(frames, move, playerId, placed, cols = null) {
     const projectiles = [];
     for (const b of bursts) {
       const spread = previous.dots[b[0] * size + b[1]] - (CRITICAL_MASS - 1);
-      for (const n of neighbours(b, rows, size)) projectiles.push({ start: b, end: n, owner: playerId, dots: spread });
+      for (const n of neighbours(b, rows, size)) {
+        if (blocked && blocked[n[0] * size + n[1]]) continue;
+        projectiles.push({ start: b, end: n, owner: playerId, dots: spread });
+      }
     }
-    phases.push(new Phase(theme.FLY_DURATION, midOwners, midDots, { projectiles }));
+    const fly = new Phase(theme.FLY_DURATION, midOwners, midDots, { projectiles });
+    fly.sound = { kind: "pop", combo: wave++, count: bursts.length };
+    phases.push(fly);
 
     const receivers = new Map();
     for (const p of projectiles) receivers.set(key(...p.end), p.end);

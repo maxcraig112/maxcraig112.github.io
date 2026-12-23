@@ -6,6 +6,7 @@ import { Animator, buildMovePhases } from "./animation.js";
 import { chooseBotMove } from "./bots.js";
 import { Layout, Renderer } from "./renderer.js";
 import { LeaveGame } from "./screen.js";
+import * as sound from "./sound.js";
 import * as theme from "./theme.js";
 
 const cellKey = ([r, c]) => `${r},${c}`;
@@ -21,6 +22,7 @@ export class GameView {
     this.winnerBanner = null; // [playerId, name]
     this.status = null;
     this.resultHint = "click to play again";
+    this.soundedPhase = null; // the last animation phase whose sound was played
   }
 
   start(game) {
@@ -46,7 +48,9 @@ export class GameView {
   async animateMove(game, record) {
     this.highlightId = record.playerId;
     this.hover = null;
-    this.animator.play(buildMovePhases(record.frames, record.move, record.playerId, record.placement));
+    this.animator.play(
+      buildMovePhases(record.frames, record.move, record.playerId, record.placement, null, record.blocked),
+    );
     while (this.animator.busy()) await this.tick(game);
   }
 
@@ -86,6 +90,8 @@ export class GameView {
     const winner = game.winner;
     this.winnerBanner = winner ? [winner.id, winner.name] : null;
     this.highlightId = null;
+    if (winner && winner.kind === "human") sound.victory();
+    else if (winner && game.players.some((p) => p.kind === "human")) sound.defeat();
     try {
       for (;;) {
         for (const event of await this.tick(game)) if (event.type === "click") return true;
@@ -107,28 +113,44 @@ export class GameView {
     for (const event of screen.takeEvents()) {
       if (event.type === "key" && event.key === "Escape") throw new LeaveGame();
       if (event.type === "click" && this.layout.overExit(event.x, event.y)) throw new LeaveGame();
+      if (event.type === "click" && this.layout.overSound(event.x, event.y)) {
+        sound.toggleMuted();
+        continue;
+      }
       events.push(event);
     }
 
     const { x, y } = screen.mouse;
     const cell = this.layout.cellAt(x, y);
     this.hover = hoverable && cell && hoverable.has(cellKey(cell)) ? cell : null;
-    screen.setCursor(Boolean(this.hover) || this.layout.overExit(x, y));
+    screen.setCursor(Boolean(this.hover) || this.layout.overExit(x, y) || this.layout.overSound(x, y));
 
     const [owners, dots] = this.animator.displayState();
     const [phase, t] = this.animator.current();
+    this.renderer.blocked = game.board.blocked;
     this.renderer.away = new Set(game.players.filter((p) => game.isAway(p.id)).map((p) => p.id));
     const scores = game.players.map((p) => {
       let count = 0;
       for (const owner of owners) if (owner === p.id) count++;
       return [p.id, count, p.name];
     });
+    if (phase && phase !== this.soundedPhase) {
+      this.soundedPhase = phase;
+      playPhaseSound(phase.sound);
+    }
     this.renderer.draw(screen.ctx, owners, dots, phase, t, this.highlightId, this.hover, scores, this.winnerBanner,
-      this.status, this.resultHint);
+      this.status, this.resultHint, sound.isMuted());
     const dt = await screen.nextFrame();
     this.animator.update(dt);
     return returnDt ? dt : events;
   }
+}
+
+function playPhaseSound(cue) {
+  if (!cue) return;
+  if (cue.kind === "place") sound.place();
+  else if (cue.kind === "level") sound.level(cue.dots);
+  else if (cue.kind === "pop") sound.pop(cue.combo, cue.count);
 }
 
 /** Whose turn it is, for the status line of a local game. */

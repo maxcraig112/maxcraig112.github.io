@@ -3,11 +3,13 @@ import { findEntry } from "./agents.js";
 import { chooseBotMove } from "./bots.js";
 import { seatName } from "./constants.js";
 import { GameView } from "./graphics.js";
-import { botChoice as defaultBotChoice, botPicker, nameSetup, sizeLabel } from "./menus.js";
+import { botChoice as defaultBotChoice, botPicker, modeRow, nameSetup, sizeLabel } from "./menus.js";
+import { findMode } from "./modes.js";
 import { saveName, savedName } from "./profile.js";
 import * as protocol from "./protocol.js";
 import { LeaveGame, centredRect, fillCircle, fillRoundRect, strokeRoundRect } from "./screen.js";
 import { OnlineSession } from "./session.js";
+import * as sound from "./sound.js";
 import * as theme from "./theme.js";
 import { messageScreen } from "./ui.js";
 
@@ -89,6 +91,15 @@ async function lobby(ui, connection, session, botChoice) {
         if (action === "add_bot") addBotSeat = seat;
         if (action === "rename") rename = true;
       }
+      if (session.isHost) {
+        const mode = modeRow(ui, session.mode, 418);
+        if (mode !== session.mode) {
+          session.mode = mode; // shown straight away; the relay's lobby message confirms it
+          connection.send(protocol.setMode(mode));
+        }
+      } else {
+        ui.text(`Mode: ${findMode(session.mode).name}`, ui.bodyFont, theme.TEXT, [CENTRE_X, 418]);
+      }
       let hint;
       if (session.isHost) {
         const ready = taken >= protocol.MIN_PLAYERS;
@@ -97,7 +108,7 @@ async function lobby(ui, connection, session, botChoice) {
       } else {
         hint = "Waiting for the host to start";
       }
-      ui.text(hint, ui.smallFont, theme.MUTED_TEXT, [CENTRE_X, 440]);
+      ui.text(hint, ui.smallFont, theme.MUTED_TEXT, [CENTRE_X, 458]);
     }
     if (ui.button("Leave", [session.isHost ? CENTRE_X - 120 : CENTRE_X, 500], 200)) throw new LeaveGame();
     await ui.end();
@@ -188,8 +199,50 @@ function statusText(session) {
   return `Waiting for ${game.currentPlayer.name}`;
 }
 
+/**
+ * The turn clock for human players. Every client counts down from when the turn reached it (after the previous move's
+ * animation); the host's clock is the one that counts: when it runs out the host sends a random legal move for that
+ * player. Bots have no clock.
+ */
+class TurnClock {
+  constructor() {
+    this.key = null;
+    this.startedAt = 0;
+    this.timedOut = false;
+    this.lastTick = null;
+  }
+
+  /** Seconds left for the current turn, or null when no clock runs (a bot's turn, or the game is over). */
+  remaining(session) {
+    const game = session.game;
+    if (game.isOver() || session.botSeats.has(game.currentPlayer.id)) return null;
+    const key = `${game.turn}:${game.currentPlayer.id}`;
+    if (key !== this.key) {
+      this.key = key;
+      this.startedAt = performance.now();
+      this.timedOut = false;
+      this.lastTick = null;
+    }
+    return Math.max(0, protocol.TURN_SECONDS - (performance.now() - this.startedAt) / 1000);
+  }
+
+  /** Ticks in the last five seconds of your own turn. */
+  tickSound(left) {
+    const whole = Math.ceil(left);
+    if (whole > 5 || whole <= 0 || whole === this.lastTick) return;
+    this.lastTick = whole;
+    sound.tick(whole <= 3);
+  }
+}
+
+function randomMove(game) {
+  const moves = game.legalMoves();
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
 async function play(connection, session, view) {
   let game = session.game;
+  const clock = new TurnClock();
   view.start(game);
   while (!session.game.isOver()) {
     if (session.game !== game) {
@@ -206,6 +259,18 @@ async function play(connection, session, view) {
     if (game.isOver()) break;
     view.status = statusText(session);
     view.highlightId = game.currentPlayer.id;
+    const left = clock.remaining(session);
+    if (left !== null) {
+      view.status += `  (${Math.ceil(left)}s)`;
+      if (session.myTurn) clock.tickSound(left);
+      if (left <= 0 && session.isHost && !clock.timedOut && !session.pendingMove) {
+        // out of time: play a random move for them
+        clock.timedOut = true;
+        const seat = game.currentPlayer.id;
+        connection.send(session.moveMessage(randomMove(game), seat === session.seat ? null : seat, seat !== session.seat));
+        continue;
+      }
+    }
 
     const botSeat = session.botToMove;
     if (botSeat !== null) {
@@ -246,6 +311,8 @@ async function result(connection, session, view) {
   const game = session.game;
   const winner = game.winner;
   view.winnerBanner = winner ? [winner.id, winner.name] : null;
+  if (winner && winner.id === session.seat) sound.victory();
+  else if (winner && game.players.some((p) => p.id === session.seat)) sound.defeat();
   view.highlightId = null;
   const shownAt = performance.now();
   let sent = false;
