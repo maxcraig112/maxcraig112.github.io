@@ -10,15 +10,17 @@
  *   {"type": "move", "turn": 8, "row": 0, "col": 1, "seat": 3}    host only: a move for a bot seat
  *   {"type": "add_bot", "seat": 3, "agent": "cell", "depth": 3}   host, lobby only
  *   {"type": "remove_bot", "seat": 3} / {"type": "kick", "seat": 2}  host, lobby only
+ *   {"type": "set_name", "name": "Max"}              lobby only; "" goes back to the seat's colour name
  *
  * Relay -> client
  *   {"type": "welcome", "code": "ABCD", "seat": 2, "host_seat": 1}
  *   {"type": "lobby", "code", "size", "max_players", "host_seat", "seats": [1, 2],
- *    "bots": [{"seat": 3, "agent": "cell", "depth": 3}]}
- *   {"type": "start", "size": 6, "seats": [1, 2, 3], "bots": [{"seat": 3, "agent": "cell", "depth": 3}]}
+ *    "bots": [{"seat": 3, "agent": "cell", "depth": 3}], "names": {"1": "Max"}}
+ *   {"type": "start", "size": 6, "seats": [2, 3, 1], "bots": [...], "names": {...}}
+ *        seats are in turn order, shuffled by the relay so a random player goes first
  *   {"type": "move", "seat": 2, "turn": 7, "row": 2, "col": 3}    echoed to everyone, sender included
  *   {"type": "left", "seat": 3, "host_seat": 1}                     a player dropped out of a running game
- *   {"type": "closed", "reason": "..."}                             the room is gone, or you were removed
+ *   {"type": "closed", "reason": "..."}                             the host left (the room closes), or you were removed
  *   {"type": "error", "message": "..."}
  *
  * Every client runs the same deterministic Game and applies moves in the order the relay sends them, so all boards
@@ -77,7 +79,17 @@ export function joinPath(code) {
   return `/rooms/${code}/ws`;
 }
 
+export const MAX_NAME_LENGTH = 16;
+
+/** A display name with control characters removed and whitespace collapsed (the relay applies the same rule). */
+export function cleanName(value) {
+  if (typeof value !== "string") return "";
+  const cleaned = value.replace(/[\p{C}]/gu, "").replace(/\s+/g, " ").trim();
+  return Array.from(cleaned).slice(0, MAX_NAME_LENGTH).join("").trim();
+}
+
 export const start = () => ({ type: "start" });
+export const setName = (name) => ({ type: "set_name", name: cleanName(name) });
 export const addBot = (seat, agent, depth) => ({ type: "add_bot", seat, agent, depth });
 export const removeBot = (seat) => ({ type: "remove_bot", seat });
 export const kick = (seat) => ({ type: "kick", seat });

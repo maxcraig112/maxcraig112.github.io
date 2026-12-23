@@ -1,11 +1,13 @@
 /** The app: main menu -> singleplayer or online multiplayer, back to the menu after each. */
 import { getEntry } from "./agents.js";
+import { AttractMode } from "./attract.js";
 import { connect } from "./connection.js";
 import { DEFAULT_SEATS } from "./constants.js";
 import { Game, makePlayer } from "./game.js";
 import { GameView, playGame } from "./graphics.js";
 import * as menus from "./menus.js";
 import { runRoom } from "./online.js";
+import { savedName } from "./profile.js";
 import * as protocol from "./protocol.js";
 import { LeaveGame } from "./screen.js";
 import { Ui, messageScreen } from "./ui.js";
@@ -14,13 +16,25 @@ function seat(id) {
   return DEFAULT_SEATS[(id - 1) % DEFAULT_SEATS.length];
 }
 
+/** Fisher-Yates shuffle: the order of the player list is the turn order. */
+function shuffled(items) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** You (Red, or your saved name) against the chosen bots, in a random turn order each game. */
 export function buildSingleplayer(settings) {
   const entry = getEntry(settings.agentKey);
-  const players = [makePlayer(1, ...seat(1), "human")];
+  const [red, symbol] = seat(1);
+  const players = [makePlayer(1, savedName() || red, symbol, "human")];
   for (let id = 2; id < settings.opponents + 2; id++) {
     players.push(makePlayer(id, ...seat(id), "agent", { key: entry.key, depth: entry.takesDepth ? settings.depth : null }));
   }
-  return players;
+  return shuffled(players);
 }
 
 /** Players from parsed specs ({ kind, depth }), as given in the ?players= line-up. */
@@ -62,13 +76,24 @@ async function multiplayer(ui, host, botChoice) {
   await runRoom(ui, connect(path), botChoice);
 }
 
+/** ?join=ABCD (an invite link) goes straight into that room; afterwards the menu opens as usual. */
+export async function joinDirect(screen, code) {
+  const ui = new Ui(screen);
+  try {
+    await runRoom(ui, connect(protocol.joinPath(code)), menus.botChoice());
+  } catch (error) {
+    if (!(error instanceof LeaveGame)) throw error;
+  }
+}
+
 export async function runApp(screen) {
   const ui = new Ui(screen);
   const single = menus.singleplayerSettings();
   const host = menus.hostSettings();
   const botChoice = menus.botChoice();
+  const attract = new AttractMode();
   for (;;) {
-    const choice = await menus.mainMenu(ui);
+    const choice = await menus.mainMenu(ui, attract);
     try {
       if (choice === "single") await singleplayer(ui, single);
       else await multiplayer(ui, host, botChoice);

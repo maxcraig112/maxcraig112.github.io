@@ -3,7 +3,8 @@ import { findEntry } from "./agents.js";
 import { chooseBotMove } from "./bots.js";
 import { seatName } from "./constants.js";
 import { GameView } from "./graphics.js";
-import { botChoice as defaultBotChoice, botPicker, sizeLabel } from "./menus.js";
+import { botChoice as defaultBotChoice, botPicker, nameSetup, sizeLabel } from "./menus.js";
+import { saveName, savedName } from "./profile.js";
 import * as protocol from "./protocol.js";
 import { LeaveGame, centredRect, fillCircle, fillRoundRect, strokeRoundRect } from "./screen.js";
 import { OnlineSession } from "./session.js";
@@ -47,23 +48,43 @@ export async function runRoom(ui, connection, botChoice = null) {
   }
 }
 
+/** A link that opens the game straight into this room. */
+export function inviteLink(code) {
+  const url = new URL(window.location.href);
+  const relay = url.searchParams.get("relay");
+  url.search = "";
+  url.hash = "";
+  if (relay) url.searchParams.set("relay", relay);
+  url.searchParams.set("join", code);
+  return url.toString();
+}
+
 /** Waits in the lobby until the host starts. Leave / Esc throws LeaveGame. */
 async function lobby(ui, connection, session, botChoice) {
+  let sentName = false;
   for (;;) {
     let addBotSeat = null;
+    let rename = false;
     for (const event of drain(connection, session)) if (event.kind === "start") return;
+    if (!sentName && session.seat !== null && connection.status === "open") {
+      sentName = true;
+      if (savedName()) connection.send(protocol.setName(savedName()));
+    }
     ui.begin();
     if (session.seat === null) {
       ui.title("Connecting...", 260);
     } else {
       ui.text("ROOM CODE", ui.smallFont, theme.MUTED_TEXT, [CENTRE_X, 70]);
       ui.text(session.code, ui.codeFont, theme.TEXT, [CENTRE_X, 115]);
+      ui.copyButton("Copy link", [CENTRE_X + 160, 115], 120, 36, inviteLink(session.code));
       const taken = session.lobbySeats.length + session.lobbyBots.size;
       ui.text(`${sizeLabel(session.size)} grid  -  ${taken}/${session.maxPlayers} players`, ui.smallFont,
         theme.MUTED_TEXT, [CENTRE_X, 160]);
       for (let i = 0; i < session.maxPlayers; i++) {
         const seat = i + 1;
-        if (lobbyRow(ui, connection, session, seat, 210 + i * 54)) addBotSeat = seat;
+        const action = lobbyRow(ui, connection, session, seat, 210 + i * 54);
+        if (action === "add_bot") addBotSeat = seat;
+        if (action === "rename") rename = true;
       }
       let hint;
       if (session.isHost) {
@@ -77,6 +98,15 @@ async function lobby(ui, connection, session, botChoice) {
     }
     if (ui.button("Leave", [session.isHost ? CENTRE_X - 120 : CENTRE_X, 500], 200)) throw new LeaveGame();
     await ui.end();
+    if (rename) {
+      try {
+        const name = await nameSetup(ui, session.names.get(session.seat) ?? savedName());
+        saveName(name);
+        connection.send(protocol.setName(name));
+      } catch (error) {
+        if (!(error instanceof LeaveGame)) throw error; // cancelled: back to the lobby
+      }
+    }
     if (addBotSeat !== null) {
       try {
         const choice = await botPicker(ui, botChoice, seatName(addBotSeat));
@@ -95,8 +125,8 @@ export function botDescription(bot) {
 }
 
 /**
- * One seat: a player, a bot or an open seat. The host gets a button to add a bot / remove a bot or player.
- * Returns true when the host clicked Add bot on this seat.
+ * One seat: a player, a bot or an open seat. The host gets a button to add a bot / remove a bot or player, and
+ * your own row has a Rename button. Returns "add_bot" or "rename" when one of those was clicked, else null.
  */
 function lobbyRow(ui, connection, session, seat, y) {
   const pill = centredRect(CENTRE_X, y, 400, 44);
@@ -114,7 +144,7 @@ function lobbyRow(ui, connection, session, seat, y) {
     const tags = [];
     if (seat === session.seat) tags.push("you");
     if (seat === session.hostSeat) tags.push("host");
-    label = seatName(seat) + (tags.length ? `  (${tags.join(", ")})` : "");
+    label = session.nameOf(seat) + (tags.length ? `  (${tags.join(", ")})` : "");
   } else if (isBot) {
     label = `${seatName(seat)}  -  ${botDescription(session.lobbyBots.get(seat))}`;
   } else {
@@ -123,16 +153,17 @@ function lobbyRow(ui, connection, session, seat, y) {
   }
   ui.text(label, ui.bodyFont, colour, [pill.x + 42 + ui.textWidth(label, ui.bodyFont) / 2, y]);
 
-  if (!session.isHost) return false;
   const button = [pill.x + pill.w - 54, y];
+  if (isHuman && seat === session.seat) return ui.button("Rename", button, 92, 32) ? "rename" : null;
+  if (!session.isHost) return null;
   if (isBot) {
     if (ui.button("Remove", button, 92, 32)) connection.send(protocol.removeBot(seat));
   } else if (isHuman) {
-    if (seat !== session.seat && ui.button("Remove", button, 92, 32)) connection.send(protocol.kick(seat));
-  } else {
-    return ui.button("Add bot", button, 92, 32);
+    if (ui.button("Remove", button, 92, 32)) connection.send(protocol.kick(seat));
+  } else if (ui.button("Add bot", button, 92, 32)) {
+    return "add_bot";
   }
-  return false;
+  return null;
 }
 
 /** The host's settings for a bot seat. A bot this build doesn't know plays as Random. */
@@ -147,7 +178,7 @@ function statusText(session) {
   const me = game.players.find((p) => p.id === session.seat);
   if (!me || !game.isAlive(me.id)) return "You're out - spectating";
   if (session.pendingMove) return "Sending...";
-  if (session.myTurn) return `Your turn (${me.name})`;
+  if (session.myTurn) return "Your turn";
   if (session.botSeats.has(game.currentPlayer.id)) return `${game.currentPlayer.name} is thinking`;
   return `Waiting for ${game.currentPlayer.name}`;
 }

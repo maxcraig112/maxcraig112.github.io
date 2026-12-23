@@ -3,6 +3,12 @@ import { seatName } from "./constants.js";
 import { Game, makePlayer } from "./game.js";
 import * as protocol from "./protocol.js";
 
+function namesOf(message) {
+  const names = new Map();
+  for (const [seat, name] of Object.entries(message.names ?? {})) if (name) names.set(Number(seat), String(name));
+  return names;
+}
+
 function botsOf(message) {
   const bots = new Map();
   for (const b of message.bots ?? []) bots.set(b.seat, { agent: b.agent, depth: b.depth });
@@ -20,6 +26,7 @@ export class OnlineSession {
     this.lobbySeats = [];
     this.lobbyBots = new Map(); // seat -> { agent, depth }
     this.botSeats = new Map(); // bots in the running game
+    this.names = new Map(); // seat -> chosen display name
     this.game = null;
     this.pendingSeat = null; // seat whose move we sent and are waiting to see echoed
   }
@@ -48,8 +55,13 @@ export class OnlineSession {
     return Boolean(game && !game.isOver() && !this.pendingMove && game.currentPlayer.id === seat);
   }
 
+  /** The name a player chose, or their seat's colour. */
+  nameOf(seat) {
+    return this.names.get(seat) ?? seatName(seat);
+  }
+
   playerLabel(seat) {
-    return this.botSeats.has(seat) ? `${seatName(seat)} (bot)` : seatName(seat);
+    return this.botSeats.has(seat) ? `${seatName(seat)} (bot)` : this.nameOf(seat);
   }
 
   apply(message) {
@@ -66,10 +78,12 @@ export class OnlineSession {
         this.hostSeat = message.host_seat;
         this.lobbySeats = [...message.seats];
         this.lobbyBots = botsOf(message);
+        this.names = namesOf(message);
         return { kind: "lobby" };
       case "start": {
         this.size = message.size;
         this.botSeats = botsOf(message);
+        if (message.names) this.names = namesOf(message);
         this.lobbyBots = new Map(this.botSeats);
         this.lobbySeats = message.seats.filter((s) => !this.botSeats.has(s));
         const players = message.seats.map((s) => makePlayer(s, this.playerLabel(s), seatName(s)[0], "network"));
@@ -84,7 +98,7 @@ export class OnlineSession {
         const seat = message.seat;
         this.lobbySeats = this.lobbySeats.filter((s) => s !== seat);
         if (this.game && this.game.players.some((p) => p.id === seat)) this.game.forfeit(seat);
-        return { kind: "left", seat, text: `${seatName(seat)} left the game` };
+        return { kind: "left", seat, text: `${this.nameOf(seat)} left the game` };
       }
       case "closed":
         return { kind: "closed", text: message.reason ?? "The room closed." };

@@ -130,16 +130,27 @@ export class GameView {
   }
 }
 
-/** Runs a local game to the end (Game.play_async in the Python version). */
+/** Whose turn it is, for the status line of a local game. */
+function localStatus(game) {
+  const player = game.currentPlayer;
+  if (player.kind === "agent") return `${player.name} is thinking`;
+  const humans = game.players.filter((p) => p.kind !== "agent").length;
+  return humans === 1 ? "Your turn" : `${player.name}'s turn`;
+}
+
+/** Runs a local game to the end. */
 export async function playGame(game, view) {
   view.start(game);
   while (!game.isOver() && game.turn < 10_000) {
+    view.status = localStatus(game);
     await view.show(game);
     const player = game.currentPlayer;
     const move = player.kind === "agent" ? await view.thinkFor(game, player) : await view.requestMove(game, player);
     const record = game.step(move);
+    view.status = null;
     await view.animateMove(game, record);
   }
+  view.status = null;
   await view.show(game);
   return game.winner;
 }

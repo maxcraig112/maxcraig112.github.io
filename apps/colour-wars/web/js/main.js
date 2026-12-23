@@ -4,12 +4,13 @@
  *   index.html                              the menu (singleplayer / online multiplayer)
  *   index.html?players=human,cell:5         skip the menu and play a line-up (2-4 of: human, random, greedy,
  *   index.html?players=cell:5,orb:3&size=8    cell[:depth], orb[:depth]); size is the board width, 4-10
+ *   index.html?join=ABCD                    an invite link: go straight into room ABCD
  *   index.html?relay=ws://localhost:8787    use a local relay (`npx wrangler dev` in apps/colour-wars/relay)
  */
 import { availableSpecs, parsePlayerSpec } from "./agents.js";
-import { runApp, runDirect, showError } from "./app.js";
+import { joinDirect, runApp, runDirect, showError } from "./app.js";
 import { DEFAULT_SIZE, MAX_SIZE, MIN_SIZE } from "./constants.js";
-import { MAX_PLAYERS, MIN_PLAYERS } from "./protocol.js";
+import { MAX_PLAYERS, MIN_PLAYERS, isValidCode, normaliseCode } from "./protocol.js";
 import { Screen } from "./screen.js";
 
 function parseLineUp(params) {
@@ -29,8 +30,18 @@ function parseLineUp(params) {
 
 async function main() {
   const screen = new Screen(document.getElementById("game"), document.getElementById("keyboard"));
+  const params = new URLSearchParams(window.location.search);
   try {
-    const lineUp = parseLineUp(new URLSearchParams(window.location.search));
+    if (params.has("join")) {
+      const code = normaliseCode(params.get("join"));
+      // drop ?join so leaving the room (or reloading later) doesn't rejoin it
+      params.delete("join");
+      const rest = params.toString();
+      history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+      if (!isValidCode(code)) throw new RangeError(`'${code}' is not a room code`);
+      await joinDirect(screen, code);
+    }
+    const lineUp = parseLineUp(params);
     if (lineUp) await runDirect(screen, lineUp.specs, lineUp.size);
   } catch (error) {
     await showError(screen, "Can't start that game", error.message);

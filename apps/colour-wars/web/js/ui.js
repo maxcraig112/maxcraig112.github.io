@@ -84,6 +84,21 @@ export class Ui {
     return enabled && this.clicks.some((c) => contains(rect, c.x, c.y));
   }
 
+  /** A button that copies `text` to the clipboard when clicked, then reads "Copied!" for two seconds. */
+  copyButton(label, centre, width, height, text, primary = false) {
+    const rect = centredRect(centre[0], centre[1], width, height);
+    const copiedUntil = this.copiedUntil?.get(text) ?? 0;
+    this.screen.copyTargets.push({
+      rect,
+      text,
+      onCopy: () => {
+        this.copiedUntil ??= new Map();
+        this.copiedUntil.set(text, performance.now() + 2000);
+      },
+    });
+    return this.button(performance.now() < copiedUntil ? "Copied!" : label, centre, width, height, true, primary);
+  }
+
   /** Label on the left, [-] value [+] on the right. Returns the (possibly changed) value. */
   stepper(label, value, low, high, y, shown = null, enabled = true) {
     this.text(label, this.bodyFont, enabled ? theme.TEXT : theme.DISABLED, [CENTRE_X - 130, y]);
@@ -103,22 +118,25 @@ export class Ui {
 }
 
 export class TextBox {
-  constructor(maxLength = 4) {
-    this.value = "";
+  /** allowed: the characters accepted (null for any printable character); upper: uppercase what is typed. */
+  constructor(maxLength = 4, { value = "", upper = true } = {}) {
+    this.value = value;
     this.maxLength = maxLength;
+    this.upper = upper;
   }
 
   /** Applies typed characters; returns true when Enter is pressed. */
-  handle(events, allowed) {
+  handle(events, allowed = null) {
     for (const event of events) {
       if (event.type !== "key") continue;
       if (event.key === "Backspace") {
-        this.value = this.value.slice(0, -1);
+        this.value = Array.from(this.value).slice(0, -1).join("");
       } else if (event.key === "Enter") {
         return true;
       } else {
-        const char = (event.char || "").toUpperCase();
-        if (char && allowed.includes(char) && this.value.length < this.maxLength) this.value += char;
+        const char = this.upper ? (event.char || "").toUpperCase() : event.char || "";
+        const ok = allowed === null ? /^[^\p{C}]$/u.test(char) && !(char === " " && !this.value) : allowed.includes(char);
+        if (char && ok && Array.from(this.value).length < this.maxLength) this.value += char;
       }
     }
     return false;

@@ -20,6 +20,7 @@ const CODE_LENGTH = 4;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const MAX_BOT_DEPTH = 10;
 const BOT_KEY_PATTERN = /^[a-z0-9_-]{1,24}$/;
+const MAX_NAME_LENGTH = 16;
 
 type Message = Record<string, unknown> & { type: string };
 
@@ -36,6 +37,24 @@ interface Meta {
   hostSeat: number | null;
   started: boolean;
   bots: Bot[]; // seats the host filled with bots, each with its own agent and depth
+  names?: Record<string, string>; // display names players chose, by seat
+}
+
+/** A display name with control characters removed and whitespace collapsed, or "" if nothing is left. */
+function cleanName(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const cleaned = value.replace(/[\p{C}]/gu, "").replace(/\s+/g, " ").trim();
+  return Array.from(cleaned).slice(0, MAX_NAME_LENGTH).join("").trim();
+}
+
+/** Fisher-Yates shuffle with crypto randomness: the start message's seat order is the turn order. */
+function shuffle<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 function newCode(): string {
@@ -130,9 +149,23 @@ export class Room extends DurableObject<Env> {
       } else {
         meta.started = true;
         await this.ctx.storage.put("meta", meta);
-        const seats = [...members.keys(), ...meta.bots.map((b) => b.seat)].sort();
-        this.broadcast(members, { type: "start", size: meta.size, seats, bots: this.botList(meta) });
+        const seats = shuffle([...members.keys(), ...meta.bots.map((b) => b.seat)]);
+        this.broadcast(members, {
+          type: "start",
+          size: meta.size,
+          seats,
+          bots: this.botList(meta),
+          names: this.names(meta, members),
+        });
       }
+    } else if (message.type === "set_name") {
+      if (meta.started) return;
+      const name = cleanName(message.name);
+      meta.names ??= {};
+      if (name) meta.names[String(seat)] = name;
+      else delete meta.names[String(seat)];
+      await this.ctx.storage.put("meta", meta);
+      this.broadcast(members, this.lobby(meta, members));
     } else if (message.type === "add_bot" || message.type === "remove_bot" || message.type === "kick") {
       await this.hostSeatChange(meta, members, seat, message);
     } else if (message.type === "move" && meta.started) {
@@ -173,6 +206,7 @@ export class Room extends DurableObject<Env> {
     } else if (kind === "kick" && members.has(target) && target !== seat) {
       const removed = members.get(target)!;
       members.delete(target);
+      if (meta.names) delete meta.names[String(target)];
       this.send(removed, { type: "closed", reason: "The host removed you from the room." });
       removed.serializeAttachment(null);
       try {
@@ -211,7 +245,8 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.deleteAll(); // room is gone; its code can be reused
       return;
     }
-    if (!meta.started && seat === meta.hostSeat) {
+    if (seat === meta.hostSeat) {
+      // the host owns the room: when they leave (lobby, mid-game or between games) it closes for everyone
       this.broadcast(members, { type: "closed", reason: "The host left." });
       for (const other of members.values()) {
         other.serializeAttachment(null);
@@ -220,7 +255,7 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
       return;
     }
-    if (seat === meta.hostSeat) meta.hostSeat = Math.min(...members.keys());
+    if (meta.names) delete meta.names[String(seat)];
     await this.ctx.storage.put("meta", meta);
     if (meta.started) {
       this.broadcast(members, { type: "left", seat, host_seat: meta.hostSeat });
@@ -261,7 +296,18 @@ export class Room extends DurableObject<Env> {
       host_seat: meta.hostSeat,
       seats: [...members.keys()].sort(),
       bots: this.botList(meta),
+      names: this.names(meta, members),
     };
+  }
+
+  /** Chosen names of the players still in the room, keyed by seat. */
+  private names(meta: Meta, members: Map<number, WebSocket>): Record<string, string> {
+    const names: Record<string, string> = {};
+    for (const seat of members.keys()) {
+      const name = meta.names?.[String(seat)];
+      if (name) names[String(seat)] = name;
+    }
+    return names;
   }
 
   private botList(meta: Meta): Bot[] {

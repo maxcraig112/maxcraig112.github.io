@@ -28,10 +28,11 @@ export function botChoice() {
   return { agentKey: "cell", depth: DEFAULT_SEARCH_DEPTH };
 }
 
-/** Returns "single" or "multi". */
-export async function mainMenu(ui) {
+/** Returns "single" or "multi". `attract` (optional) draws the bots' game behind the menu. */
+export async function mainMenu(ui, attract = null) {
   for (;;) {
     ui.begin({ backOnEscape: false });
+    attract?.draw(ui.ctx);
     ui.text("Colour Wars", ui.titleFont, theme.TEXT, [CENTRE_X, 190]);
     if (ui.button("Singleplayer", [CENTRE_X, 300], 260, 48, true, true)) return "single";
     if (ui.button("Multiplayer", [CENTRE_X, 364], 260, 48, true, true)) return "multi";
@@ -105,6 +106,24 @@ export async function botPicker(ui, choice, seatName) {
       choice.agentKey = entry.key;
       return choice;
     }
+    await ui.end();
+  }
+}
+
+/** Edits the player's display name. Returns the new name ("" for none), or throws LeaveGame on Cancel / Esc. */
+export async function nameSetup(ui, current) {
+  const box = new TextBox(protocol.MAX_NAME_LENGTH, { value: current, upper: false });
+  for (;;) {
+    ui.begin({ keyboard: true });
+    ui.title("Your name");
+    const submitted = box.handle(ui.events);
+    const field = centredRect(CENTRE_X, 250, 380, 64);
+    strokeRoundRect(ui.ctx, field, theme.BUTTON_RADIUS, theme.TEXT, 2);
+    const caret = Math.floor(performance.now() / 530) % 2 === 0 ? "|" : " ";
+    ui.text(box.value + caret, ui.headingFont, theme.TEXT, [CENTRE_X, 250]);
+    ui.text("Shown to everyone in the room", ui.smallFont, theme.MUTED_TEXT, [CENTRE_X, 310]);
+    if (ui.button("Cancel", [CENTRE_X - 120, 500], 200)) throw new LeaveGame();
+    if (ui.button("Save", [CENTRE_X + 120, 500], 200, 48, true, true) || submitted) return protocol.cleanName(box.value);
     await ui.end();
   }
 }

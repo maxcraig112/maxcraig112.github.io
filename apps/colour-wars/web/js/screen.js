@@ -20,6 +20,9 @@ export class Screen {
     this.cursor = "";
     this.scale = 1;
     this.lastTime = null;
+    // Copy buttons drawn in the last frame: [{ rect, text, onCopy }]. Browsers only allow clipboard writes inside
+    // the click handler itself, so the copy happens in pointerdown rather than when the frame reads the click.
+    this.copyTargets = [];
 
     const toLogical = (event) => {
       const rect = canvas.getBoundingClientRect();
@@ -39,6 +42,9 @@ export class Screen {
       const point = toLogical(event);
       this.mouse = point;
       this.events.push({ type: "click", ...point });
+      for (const target of this.copyTargets) {
+        if (contains(target.rect, point.x, point.y)) target.onCopy(copyText(target.text));
+      }
       if (this.wantKeyboard) this.input.focus({ preventScroll: true }); // brings up the on-screen keyboard
       else event.preventDefault();
     });
@@ -84,6 +90,7 @@ export class Screen {
   takeEvents() {
     const events = this.events;
     this.events = [];
+    this.copyTargets = [];
     return events;
   }
 
@@ -121,6 +128,33 @@ export class Screen {
       setTimeout(done, document.hidden ? 50 : 100);
     });
   }
+}
+
+/** Copies text to the clipboard. Must run inside a user's click. Returns true if a copy was attempted. */
+export function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+    return true;
+  }
+  return legacyCopy(text);
+}
+
+function legacyCopy(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
