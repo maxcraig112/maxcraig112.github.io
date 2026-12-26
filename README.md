@@ -77,45 +77,9 @@ My talk slides are available [here](https://maxcraig.me/c/blog/whats-new-in-go-1
 
 ![alt text](/image/README/Golang-Sydney-Talk-September-2026.png)
 
-# Projects
+# [Projects](/c/projects/readme/)
 
-## [Colour Wars](/c/projects/colour-wars/)
-
-The game Colour Wars with minimax bots, written in JavaScript and playable [in the browser](/c/projects/colour-wars/) against bots or online with friends.
-
-<p>
-  <img src="/image/README/colour-wars-game.png" alt="A four-player Colour Wars game in progress" width="32%">
-  <img src="/image/README/colour-wars-lobby.png" alt="An online lobby with a room code, two players and a bot" width="32%">
-  <img src="/image/README/colour-wars-winner.png" alt="The end of a game with the Red Wins banner" width="32%">
-</p>
-
-## [Burrow](https://github.com/maxcraig112/burrow)
-
-An encrypted, self-hosted peer-to-peer file transfer tool inspired by [magic-wormhole](https://github.com/magic-wormhole/magic-wormhole).
-
-![177970757241](/image/README/demo.gif)
-
-## [Giffy](https://github.com/maxcraig112/GoGiffy)
-
-A multipurpose Discord bot designed to allow the manipulation, tagging, archiving and retrieval of gifs
-
-![Jif Gif Season](https://c.tenor.com/oylHwLtwhbsAAAAC/gif-jif.gif)
-
-## [Learning Vietnamese Numbers](https://vietnamese-numbers.maxcraig112.workers.dev/)
-
-A website to help you practice saying and reading Vietnamese numbers from 1-1,000
-
-![1779707157241](/image/README/LearningVietnamese.png)
-
-## [Esoteric Puzzles](https://github.com/maxcraig112/Esoteric-Puzzles/blob/main/README.md)
-
-> **Esoteric Puzzle**
-> 
-> A puzzle that is unique, unusual, or deliberately hard to understand, often requiring niche knowledge, unconventional thinking, or hidden rules to solve.
-
-## [Anki Heisig Card Generator](https://github.com/maxcraig112/Anki-Heisig-Card-Generator)
-
-A Program for automatically generating Anki flashcards relating to Kanji from `Remembering the Kanji` by James Heisig.
+Things I've built or vibe coded, including Colour Wars, Mr and Mrs Melbourne and Be a Meat Proxy. See them all on the [projects page](/c/projects/readme/).
 
 ---
 
