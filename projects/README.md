@@ -40,9 +40,11 @@ A multipurpose Discord bot designed to allow the manipulation, tagging, archivin
 
 ![Jif Gif Season](https://c.tenor.com/oylHwLtwhbsAAAAC/gif-jif.gif)
 
-## [Learning Vietnamese Numbers](https://vietnamese-numbers.maxcraig112.workers.dev/)
+## [Vietnamese Numbers](/c/projects/vietnamese-numbers/)
 
 A website to help you practice saying and reading Vietnamese numbers from 1-1,000
+
+<a href="/projects/vietnamese-numbers/" target="_blank" rel="noopener"><strong>Practice Vietnamese numbers ↗</strong></a>
 
 ![1779707157241](/image/README/LearningVietnamese.png)
 

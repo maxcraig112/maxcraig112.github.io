@@ -40,6 +40,14 @@ const projects = [
     to: "public/projects/beameatproxy",
     exclude: [".git", ".github", "README.md"],
   },
+  {
+    name: "vietnamese-numbers",
+    repo: "maxcraig112/VietnameseNumbers",
+    localDir: "VietnameseNumbers",
+    from: ".",
+    to: "public/projects/vietnamese-numbers",
+    exclude: [".git", ".github", "README.md"],
+  },
 ];
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");

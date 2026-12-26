@@ -11,7 +11,7 @@ name: Deploy
 #   COMPIIILE_LICENSE_KEY  compiiile-pro license (passed as COMPIIILE_PRO_LICENSE)
 #   COMPIIILE_PRO_EMAIL    email used to buy compiiile-pro
 #   PROJECTS_TOKEN         fine-grained GitHub token with Contents: Read on the private project repos
-#                          (maxcraig112/mr-and-mrs-melbourne)
+#                          (maxcraig112/VietnameseNumbers)
 # The relay's hostname is a Workers custom domain managed by Terraform (infra/colour-wars.tf).
 
 on:
