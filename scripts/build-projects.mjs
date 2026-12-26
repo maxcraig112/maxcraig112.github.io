@@ -5,13 +5,14 @@
  * Where each project comes from:
  *   - Locally, a sibling checkout (../<localDir>) when there is one, so changes show up without pushing.
  *   - Otherwise (and always in CI, or with PROJECTS_SOURCE=remote), a shallow clone of the repo's default branch
- *     into .projects/<name>. Private repos need PROJECTS_TOKEN, a GitHub token that can read them; locally your
+ *     into a temporary folder. Private repos need PROJECTS_TOKEN, a GitHub token that can read them; locally your
  *     git credentials are used instead.
  *
  * To add a project, add an entry below and a page for it in projects/.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,7 +43,7 @@ const projects = [
 ];
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const cloneRoot = join(root, ".projects");
+const cloneRoot = join(tmpdir(), "maxcraig-site-projects");
 const useLocal = !process.env.CI && process.env.PROJECTS_SOURCE !== "remote";
 const token = process.env.PROJECTS_TOKEN;
 

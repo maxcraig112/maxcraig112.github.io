@@ -14,7 +14,6 @@ crash.log
 .env.*
 
 # Projects: copied from their own repos by scripts/build-projects.mjs before dev / build
-.projects/
 public/games/colour-wars/
 public/projects/
 .wrangler/
