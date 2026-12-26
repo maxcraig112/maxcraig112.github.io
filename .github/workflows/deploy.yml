@@ -3,8 +3,8 @@ name: Deploy
 # Builds the site with compiiile and uploads it to the Cloudflare Pages project "website" (Direct Upload, see
 # infra/main.tf), then deploys the Colour Wars relay Worker.
 # `npm run build` first clones each project's own repo and copies its static files into public/
-# (scripts/build-projects.mjs). Projects are pulled at build time, so after pushing to a project repo, re-run
-# this workflow (Actions > Deploy > Run workflow) to publish it.
+# (scripts/build-projects.mjs). Each project repo starts this workflow when it is pushed to
+# (its .github/workflows/deploy-site.yml, using that repo's SITE_DEPLOY_TOKEN secret).
 #
 # Repository secrets needed:
 #   CLOUDFLARE_API_TOKEN   Account: Cloudflare Pages Edit, Workers Scripts Edit
