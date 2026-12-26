@@ -1,15 +1,16 @@
-# Colour Wars (apps/colour-wars): the game itself is static files in the Pages site; this file covers its
-# multiplayer relay. The relay Worker + Durable Object is deployed by wrangler from the deploy workflow
-# (apps/colour-wars/relay). Terraform only gives it its hostname, so the Worker must exist before the first apply.
+# Colour Wars (github.com/maxcraig112/colours-wars): the game is static files copied into the Pages site at build
+# time; this file covers its multiplayer relay. The relay Worker + Durable Object is deployed by wrangler from the
+# deploy workflow (relay/ in that repo). Terraform only gives it its hostname, so the Worker must exist before the
+# first apply.
 
 variable "colour_wars_relay_worker" {
-  description = "Name of the relay Worker (`name` in apps/colour-wars/relay/wrangler.toml)."
+  description = "Name of the relay Worker (`name` in relay/wrangler.toml in the colours-wars repo)."
   type        = string
   default     = "colour-wars-relay"
 }
 
 variable "colour_wars_relay_hostname" {
-  description = "Hostname the game connects to (DEFAULT_RELAY_URL in apps/colour-wars/web/js/connection.js)."
+  description = "Hostname the game connects to (DEFAULT_RELAY_URL in web/js/connection.js in the colours-wars repo)."
   type        = string
   default     = "colour-wars-relay.maxcraig.me"
 }

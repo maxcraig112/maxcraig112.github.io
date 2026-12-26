@@ -1,13 +1,17 @@
 name: Deploy
 
-# Builds the site with compiiile (`npm run build` first copies the Colour Wars browser game into public/) and
-# uploads it to the Cloudflare Pages project "website" (Direct Upload, see infra/main.tf), then deploys the
-# Colour Wars relay Worker.
+# Builds the site with compiiile and uploads it to the Cloudflare Pages project "website" (Direct Upload, see
+# infra/main.tf), then deploys the Colour Wars relay Worker.
+# `npm run build` first clones each project's own repo and copies its static files into public/
+# (scripts/build-projects.mjs). Projects are pulled at build time, so after pushing to a project repo, re-run
+# this workflow (Actions > Deploy > Run workflow) to publish it.
 #
 # Repository secrets needed:
 #   CLOUDFLARE_API_TOKEN   Account: Cloudflare Pages Edit, Workers Scripts Edit
 #   COMPIIILE_LICENSE_KEY  compiiile-pro license (passed as COMPIIILE_PRO_LICENSE)
 #   COMPIIILE_PRO_EMAIL    email used to buy compiiile-pro
+#   PROJECTS_TOKEN         fine-grained GitHub token with Contents: Read on the private project repos
+#                          (maxcraig112/mr-and-mrs-melbourne)
 # The relay's hostname is a Workers custom domain managed by Terraform (infra/colour-wars.tf).
 
 on:
@@ -36,6 +40,7 @@ jobs:
         env:
           COMPIIILE_PRO_LICENSE: ${{ secrets.COMPIIILE_LICENSE_KEY }}
           COMPIIILE_PRO_EMAIL: ${{ secrets.COMPIIILE_PRO_EMAIL }}
+          PROJECTS_TOKEN: ${{ secrets.PROJECTS_TOKEN }}
         run: |
           npm ci
           npm run build
@@ -51,16 +56,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: maxcraig112/colours-wars
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install relay dependencies
-        working-directory: apps/colour-wars/relay
+        working-directory: relay
         run: npm ci
       - name: Deploy relay Worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: apps/colour-wars/relay
+          workingDirectory: relay
           command: deploy

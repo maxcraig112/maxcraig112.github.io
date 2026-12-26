@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node apps/colour-wars/build_web.mjs",
+    "predev": "node scripts/build-projects.mjs",
     "dev": "compiiile-pro dev",
-    "prebuild": "node apps/colour-wars/build_web.mjs",
+    "prebuild": "node scripts/build-projects.mjs",
     "build": "compiiile-pro build",
     "preview": "compiiile-pro preview"
   },

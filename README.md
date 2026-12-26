@@ -79,9 +79,9 @@ My talk slides are available [here](https://maxcraig.me/c/blog/whats-new-in-go-1
 
 # Projects
 
-## [Colour Wars](/c/colour-wars/readme/)
+## [Colour Wars](/c/projects/colour-wars/)
 
-The game Colour Wars with minimax bots, written in JavaScript and playable [in the browser](/c/colour-wars/readme/) against bots or online with friends.
+The game Colour Wars with minimax bots, written in JavaScript and playable [in the browser](/c/projects/colour-wars/) against bots or online with friends.
 
 <p>
   <img src="/image/README/colour-wars-game.png" alt="A four-player Colour Wars game in progress" width="32%">

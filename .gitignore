@@ -13,6 +13,8 @@ crash.log
 .env
 .env.*
 
-# Colour Wars: copied from apps/colour-wars/web by apps/colour-wars/build_web.mjs before dev / build
+# Projects: copied from their own repos by scripts/build-projects.mjs before dev / build
+.projects/
 public/games/colour-wars/
+public/projects/
 .wrangler/

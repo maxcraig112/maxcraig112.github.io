@@ -4,7 +4,9 @@ description: Play Colour Wars in the browser, against minimax bots or online wit
 ---
 # Colour Wars
 
-A browser version of Colour Wars, written in JavaScript. Play against minimax bots or online with friends.
+<img src="/games/colour-wars/preview.png" alt="Colour Wars">
+
+A browser version of Colour Wars, originally created by JindoBlue on their "2 player game" mobile app [maxcraig112/colours-wars](https://github.com/maxcraig112/colours-wars).
 
 <a href="/games/colour-wars/" target="_blank" rel="noopener"><strong>Play Colour Wars ↗</strong></a>
 
@@ -21,4 +23,4 @@ Pick a bot (random, greedy, or a minimax search scored by tiles or dots), how de
 
 ## Multiplayer
 
-Host a game to get a 4-letter room code and share it. Friends join with the code, and the host can fill empty seats with bots or remove players before starting. Moves are relayed through a small Cloudflare Worker, and every player's browser runs the same game, so the boards stay in sync.
+Choose local or online play. **Local play** passes one device between 2 to 4 players. In **online play**, host a game to get a 4-letter room code and share it. Friends join with the code, and the host can fill empty seats with bots or remove players before starting. Moves are relayed through a small Cloudflare Worker, and every player's browser runs the same game, so the boards stay in sync.
