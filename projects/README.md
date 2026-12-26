@@ -8,6 +8,8 @@ Things I've built or vibe coded
 
 The Colour Wars board game with minimax bots, online multiplayer and additional gamemodes, written in JavaScript and playable [in the browser](/games/colour-wars/) against bots, locally or online with friends.
 
+<a href="/games/colour-wars/" target="_blank" rel="noopener"><strong>Play Colour Wars ↗</strong></a>
+
 <p>
   <img src="/image/README/colour-wars-game.png" alt="A four-player Colour Wars game in progress" width="32%">
   <img src="/image/README/colour-wars-lobby.png" alt="An online lobby with a room code, two players and a bot" width="32%">
@@ -18,11 +20,15 @@ The Colour Wars board game with minimax bots, online multiplayer and additional 
 
 An interactive map of Greater Melbourne showing every Mr and Mrs business, filterable and searchable by cuisine and honorific.
 
+<a href="/projects/mr-and-mrs-melbourne/" target="_blank" rel="noopener"><strong>Open the map ↗</strong></a>
+
 ![Mr and Mrs Melbourne](/projects/mr-and-mrs-melbourne/preview.png)
 
 ## [Be a Meat Proxy](/c/projects/be-a-meat-proxy/)
 
 A parody of [dontbeameatproxy.com](https://dontbeameatproxy.com/).
+
+<a href="/projects/beameatproxy/" target="_blank" rel="noopener"><strong>Be a meat proxy ↗</strong></a>
 
 ![be a meat proxy](/projects/beameatproxy/og.png)
 
