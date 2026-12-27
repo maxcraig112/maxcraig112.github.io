@@ -8,10 +8,14 @@
  *     into a temporary folder. Private repos need PROJECTS_TOKEN, a GitHub token that can read them; locally your
  *     git credentials are used instead.
  *
+ * Every HTML page copied also gets a small "maxcraig.me" link pinned to its top-left corner (addBacklink below), so
+ * the project repos don't have to carry it. A project can add CSS for that page with `backlinkCss`, e.g. to move its
+ * own top-left controls out of the way.
+ *
  * To add a project, add an entry below and a page for it in projects/.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +35,8 @@ const projects = [
     localDir: "mr-and-miss-melbourne",
     from: "site",
     to: "public/projects/mr-and-mrs-melbourne",
+    // Its suburb search sits in the top-left corner: move it down below the backlink.
+    backlinkCss: "#search { top: 52px !important; }",
   },
   {
     name: "beameatproxy",
@@ -87,5 +93,46 @@ for (const project of projects) {
     recursive: true,
     filter: (path) => path === source || !exclude.has(basename(path)) || dirname(path) !== source,
   });
-  console.log(`${project.name}: ${label} -> ${project.to}`);
+  const pages = addBacklinks(output, project.backlinkCss ?? "");
+  console.log(`${project.name}: ${label} -> ${project.to} (backlink on ${pages} page${pages === 1 ? "" : "s"})`);
+}
+
+/** Adds the backlink to every .html file under dir and returns how many it changed. */
+function addBacklinks(dir, extraCss) {
+  let count = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
+    const file = join(entry.parentPath, entry.name);
+    const html = readFileSync(file, "utf8");
+    const updated = addBacklink(html, extraCss);
+    if (updated !== html) {
+      writeFileSync(file, updated);
+      count++;
+    }
+  }
+  return count;
+}
+
+function addBacklink(html, extraCss) {
+  const close = html.lastIndexOf("</body>");
+  if (close === -1 || html.includes('id="maxcraig-home"')) return html;
+  // Styles are scoped to the id and set with !important so the project's own CSS (resets, Tailwind) can't restyle it.
+  const snippet = `<style>
+  #maxcraig-home {
+    position: fixed !important; top: 12px; left: 12px; z-index: 2147483647;
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px; margin: 0;
+    font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0;
+    color: #fff !important; text-decoration: none !important;
+    background: rgba(20, 22, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0.85; transition: opacity 0.15s, background 0.15s;
+  }
+  #maxcraig-home:hover, #maxcraig-home:focus-visible { opacity: 1; background: rgba(20, 22, 28, 0.9); }
+  #maxcraig-home:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #maxcraig-home svg { width: 14px; height: 14px; flex: none; }
+  @media print { #maxcraig-home { display: none !important; } }${extraCss ? `\n  ${extraCss}` : ""}
+</style>
+<a id="maxcraig-home" href="/" aria-label="Back to maxcraig.me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>maxcraig.me</a>
+`;
+  return html.slice(0, close) + snippet + html.slice(close);
 }
