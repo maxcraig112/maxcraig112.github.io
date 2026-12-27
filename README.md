@@ -2,11 +2,11 @@
 
 # About Me
 
-👋 I'm Max, a Software Engineer based in Melbourne. I currently work as a Core software engineer at ANZ, working with API, Kuberenetes Operators, and internal developer tooling.
+👋 I'm Max, a Software Engineer based in Melbourne. I currently work as a Core software engineer at ANZ, working with APIs, Kuberenetes Operators, Terraform and other core engineering tooling.
 
 <img src="/image/README/Selfie.JPEG" alt="This is me" width="50%">
 
-While you're stopping by, feel free to check out my [blog](/c/blog/readme/).
+While you're stopping by, feel free to check out my [projects](/c/projects/readme/).
 
 [Contact Me](/c/contact-me/) · [Resume](/docs/Maximilian_Craig_Resume.pdf)
 
@@ -35,6 +35,7 @@ gantt
 Working within the Core Platform team, developing and supporting tooling for ANZ's digital channel.
 * Performed Terraform state migration of over 22,000 GCP resources, cutting CI/CD time by over 80%.
 * Developed and deployed a custom agentic workflow testing framework written entirely in Golang as a drop in replacement to [Promptfoo](https://github.com/promptfoo/promptfoo), removing 900 package dependencies and CVE exposure.
+* Reduce Cloud Support toil through the automatic ingestion of 2,000+ resolved support issues into a centralised AI RAG model.
 
 ## Software Engineer
 
