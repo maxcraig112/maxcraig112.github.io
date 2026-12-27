@@ -1,6 +1,8 @@
 node_modules/
 .compiiile/
-.claude/
+# Claude Code: keep local settings out, but share the repo's skills
+.claude/*
+!.claude/skills/
 
 # Terraform
 infra/.terraform/
