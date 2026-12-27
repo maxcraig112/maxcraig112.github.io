@@ -28,7 +28,7 @@ gantt
     ANZ Bank                  :2026-08, 2027-01
 ```
 
-## Software Engineer
+## Core Software Engineer
 
 <p class="job-subtitle">ANZ Bank · Melbourne, Australia · September 2026 – Present</p>
 
@@ -37,7 +37,7 @@ Working within the Core Platform team, developing and supporting tooling for ANZ
 * Developed and deployed a custom agentic workflow testing framework written entirely in Golang as a drop in replacement to [Promptfoo](https://github.com/promptfoo/promptfoo), removing 900 package dependencies and CVE exposure.
 * Reduce Cloud Support toil through the automatic ingestion of 2,000+ resolved support issues into a centralised AI RAG model.
 
-## Software Engineer
+## Senior Associate Software Engineer
 
 <p class="job-subtitle">Macquarie Group · Sydney, Australia · Mar 2026 – September 2026</p>
 
