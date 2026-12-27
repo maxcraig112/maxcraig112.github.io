@@ -69,8 +69,8 @@ Working within the Software Development Lifecycle Team developing automated proc
 # Talks
 
 ## Golang Meetup
-[Sydney Meetup Link](https://www.meetup.com/golang-syd/events/316364085)
-[Melbourne Meetup Link](https://www.meetup.com/golang-mel/events/317004227)
+- [Sydney Meetup Link](https://www.meetup.com/golang-syd/events/316364085)
+- [Melbourne Meetup Link](https://www.meetup.com/golang-mel/events/317004227)
 
 In light of Go 1.27 having been released, I did presentations at the Golang Sydney and Melbourne meetup showing why as developers we should actively seek out versions in order to improve performance, develop closer to the standard library, and improve developer experience! 
 
