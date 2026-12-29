@@ -12,13 +12,13 @@ The Colour Wars board game with minimax bots, online multiplayer and additional 
 
 ![Colour Wars](/games/colour-wars/preview.png)
 
-## [Mr and Mrs Melbourne](/c/projects/mr-and-mrs-melbourne/)
+## [Mr and Mrs Australia](/c/projects/mr-and-mrs-australia/)
 
-An interactive map of Greater Melbourne showing every Mr and Mrs business, filterable and searchable by cuisine and honorific.
+An interactive map of Australia showing every Mr and Mrs business, filterable and searchable by cuisine and honorific.
 
-<a href="/projects/mr-and-mrs-melbourne/" target="_blank" rel="noopener"><strong>Open the map ↗</strong></a>
+<a href="/projects/mr-and-mrs-australia/" target="_blank" rel="noopener"><strong>Open the map ↗</strong></a>
 
-![Mr and Mrs Melbourne](/projects/mr-and-mrs-melbourne/preview.png)
+![Mr and Mrs Australia](/projects/mr-and-mrs-australia/preview.png)
 
 ## [Be a Meat Proxy](/c/projects/be-a-meat-proxy/)
 

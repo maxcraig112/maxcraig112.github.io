@@ -102,7 +102,7 @@ Confirm with `gh secret list` afterwards that the names are there.
    - the project loads, with no 404s for its assets (the sub-path problem from step 1);
    - the backlink sits in the top-left without covering the project's own controls. If it does, add
      `backlinkCss` to the entry to move them, scoped to that page's selectors, e.g.
-     `backlinkCss: "#search { top: 52px !important; }"` (as Mr and Mrs Melbourne does);
+     `backlinkCss: "#search { top: 52px !important; }"` (as Mr and Mrs Australia does);
    - `/c/projects/<page>/` and the Projects list show the new entry, image and working link.
 4. Give the user the local URLs so they can look too. Leave the dev server running for them, and stop it
    (only that one) when they're done.

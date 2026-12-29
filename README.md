@@ -80,7 +80,7 @@ My talk slides are available [here](https://maxcraig.me/c/blog/whats-new-in-go-1
 
 # [Projects](/c/projects/readme/)
 
-Things I've built or vibe coded, including Colour Wars, Mr and Mrs Melbourne and Be a Meat Proxy. See them all on the [projects page](/c/projects/readme/).
+Things I've built or vibe coded, including Colour Wars, Mr and Mrs Australia and Be a Meat Proxy. See them all on the [projects page](/c/projects/readme/).
 
 ---
 

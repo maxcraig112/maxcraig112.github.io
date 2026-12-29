@@ -30,11 +30,11 @@ const projects = [
     to: "public/games/colour-wars",
   },
   {
-    name: "mr-and-mrs-melbourne",
+    name: "mr-and-mrs-australia",
     repo: "maxcraig112/mr-and-mrs-melbourne",
     localDir: "mr-and-miss-melbourne",
     from: "site",
-    to: "public/projects/mr-and-mrs-melbourne",
+    to: "public/projects/mr-and-mrs-australia",
     // Its suburb search sits in the top-left corner: move it down below the backlink.
     backlinkCss: "#search { top: 52px !important; }",
   },

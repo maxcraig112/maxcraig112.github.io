@@ -1,0 +1,5 @@
+# Cloudflare Pages redirects. Mr and Mrs Melbourne was renamed Mr and Mrs Australia: keep the old links working.
+/projects/mr-and-mrs-melbourne    /projects/mr-and-mrs-australia/         301
+/projects/mr-and-mrs-melbourne/*  /projects/mr-and-mrs-australia/:splat  301
+/c/projects/mr-and-mrs-melbourne    /c/projects/mr-and-mrs-australia/         301
+/c/projects/mr-and-mrs-melbourne/*  /c/projects/mr-and-mrs-australia/:splat  301
